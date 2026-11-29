@@ -1,0 +1,13 @@
+Comando ejecutado:
+curl.exe -i -s -X POST http://localhost:8080/pedidos -H "Content-Type: application/json" --data-binary @C:\Users\dvill\.gemini\antigravity\brain\ecd91c76-92d8-47e3-b44b-2228ffd2c6dc\scratch\pedido-test.json
+
+Body enviado:
+{"cliente":"Laura","arepas":["choclo","huevo"]}
+
+Salida HTTP:
+HTTP/1.1 201 
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Sun, 29 Nov 2026 19:44:35 GMT
+
+{"estado":"RECIBIDO","pedidoId":"554cd7ba"}

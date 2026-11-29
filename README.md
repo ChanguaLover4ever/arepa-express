@@ -66,7 +66,24 @@ Date: Sun, 29 Nov 2026 19:26:00 GMT
 ```
 
 ### Paso 2 · `pedidos-service` (versión 1)
-- Estado: *Pendiente*
+- **Estado:** Completado
+- Proyecto Maven Spring Boot `3.5.16` (Java 21) creado con arquitectura hexagonal en [`pedidos-service/`](./pedidos-service/):
+  - `domain/model/CrearPedidoRequest.java`
+  - `domain/port/in/CrearPedidoUseCase.java`
+  - `application/usecase/CrearPedidoUseCaseImpl.java`
+  - `infrastructure/adapter/in/rest/PedidoController.java` (`POST /pedidos`)
+  - `Dockerfile` (`eclipse-temurin:21-jre`) y `.dockerignore`
+- Compilación `mvn clean package -DskipTests`: `BUILD SUCCESS`.
+- Prueba local `POST http://localhost:8080/pedidos` ([paso-02-pedidos-local.txt](./docs/evidencias/paso-02-pedidos-local.txt)):
+
+```http
+HTTP/1.1 201 
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Sun, 29 Nov 2026 19:44:35 GMT
+
+{"estado":"RECIBIDO","pedidoId":"554cd7ba"}
+```
 
 ### Paso 3 · Despliegue en Azure Container Apps
 - Estado: *Pendiente*
@@ -109,7 +126,11 @@ Date: Sun, 29 Nov 2026 19:26:00 GMT
 ```
 
 ### Paso 9 · Panel de administración de RabbitMQ
-- Estado: *Pendiente*
+- **Estado:** Completado
+- Panel web verificado en `http://arepas-rabbit-danieljose.mexicocentral.azurecontainer.io:15672` (`HTTP/1.1 200 OK`, `<title>RabbitMQ Management</title>`).
+- Autenticación verificada en `/api/whoami`: usuario `arepas` con rol `administrator`.
+- Estado inicial del vhost `/`: exchanges por defecto presentes (`amq.direct`, `amq.fanout`, `amq.headers`, `amq.match`, `amq.topic`, `amq.rabbitmq.trace`) y `[]` colas en `/api/queues` antes de desplegar productores y consumidores.
+- Evidencia completa: [paso-09-rabbitmq-panel.txt](./docs/evidencias/paso-09-rabbitmq-panel.txt)
 
 ### Paso 10 · `pedidos-service` publica evento `pedido.creado`
 - Estado: *Pendiente*
