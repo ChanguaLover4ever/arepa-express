@@ -119,7 +119,16 @@ Date: Sun, 29 Nov 2026 19:44:35 GMT
 - Evidencia completa: [paso-05-apim-apis.txt](./docs/evidencias/paso-05-apim-apis.txt)
 
 ### Paso 6 · Pruebas del Gateway (401 sin llave / 200 con llave)
-- Estado: *Pendiente*
+- **Estado:** Completado
+- **Sin llave (`GET /menu-api/menu`):** El gateway rechazó la petición antes de alcanzar el backend:
+  ```http
+  HTTP/1.1 401 Access Denied
+  { "statusCode": 401, "message": "Access denied due to missing subscription key. Make sure to include subscription key when making requests to an API." }
+  ```
+- **Con llave (`Ocp-Apim-Subscription-Key`):**
+  - `GET https://arepas-gw-danieljose.azure-api.net/menu-api/menu` -> `HTTP/1.1 200 OK`
+  - `POST https://arepas-gw-danieljose.azure-api.net/pedidos-api/pedidos` -> `HTTP/1.1 201 Created` (`{"pedidoId":"2da699e1","estado":"RECIBIDO"}`)
+- Evidencia completa: [paso-06-apim-pruebas.txt](./docs/evidencias/paso-06-apim-pruebas.txt)
 
 ### Paso 7 · Política Outbound (`X-Arepa-Gateway`)
 - Estado: *Pendiente*
@@ -190,7 +199,15 @@ Date: Sun, 29 Nov 2026 19:44:35 GMT
 - Evidencia completa: [paso-12-notificaciones-service.txt](./docs/evidencias/paso-12-notificaciones-service.txt)
 
 ### Paso 13 · Despliegue y conexión con el broker
-- Estado: *Pendiente*
+- **Estado:** Completado
+- Desplegados en Azure Container Apps (`arepas-env`) y conectados a `arepas-rabbit-danieljose.mexicocentral.azurecontainer.io:5672`:
+  - `cocina-service` (`ca6889f753aaacr.azurecr.io/cocina-service:v1`, ingress `internal`, `minReplicas: 1`, `maxReplicas: 1`, estado `Running`)
+  - `notificaciones-service` (`ca6889f753aaacr.azurecr.io/notificaciones-service:v1`, ingress `internal`, `minReplicas: 1`, `maxReplicas: 1`, estado `Running`)
+  - `pedidos-service` actualizado a `ca6889f753aaacr.azurecr.io/pedidos-service:v2` (ingress `external`, estado `Running`)
+- Verificación en RabbitMQ (`/api/queues` y bindings de `arepas.eventos`):
+  - Cola durable `cocina.pedidos` (`consumers: 1`, binding `pedido.*`)
+  - Cola durable `notificaciones.pedidos` (`consumers: 1`, binding `pedido.creado`)
+- Evidencia completa: [paso-13-despliegue-broker.txt](./docs/evidencias/paso-13-despliegue-broker.txt)
 
 ### Paso 14 · Prueba de punta a punta
 - Estado: *Pendiente*

@@ -1,0 +1,50 @@
+# Paso 6 - Pruebas del API Gateway (Azure API Management)
+
+## Prueba 1 - Sin llave de suscripción (401 Access Denied)
+Comando:
+```powershell
+curl.exe -i -s https://arepas-gw-danieljose.azure-api.net/menu-api/menu
+```
+Respuesta HTTP:
+```http
+HTTP/1.1 401 Access Denied
+Content-Length: 152
+Content-Type: application/json
+Date: Sun, 29 Nov 2026 20:46:28 GMT
+Cache-Control: private
+WWW-Authenticate: AzureApiManagementKey realm="https://arepas-gw-danieljose.azure-api.net/menu-api",name="Ocp-Apim-Subscription-Key",type="header"
+
+{ "statusCode": 401, "message": "Access denied due to missing subscription key. Make sure to include subscription key when making requests to an API." }
+```
+
+## Prueba 2 - Con llave (`GET /menu-api/menu`)
+Comando:
+```powershell
+curl.exe -i -s https://arepas-gw-danieljose.azure-api.net/menu-api/menu -H "Ocp-Apim-Subscription-Key: <SUBSCRIPTION_KEY_REDACTED>"
+```
+Respuesta HTTP:
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+Date: Sun, 29 Nov 2026 20:43:47 GMT
+Cache-Control: private
+Transfer-Encoding: chunked
+
+[{"id":1,"nombre":"Arepa de choclo con queso","precio":9000},{"id":2,"nombre":"Arepa rellena de pollo","precio":11000},{"id":3,"nombre":"Arepa de huevo","precio":7000}]
+```
+
+## Prueba 3 - Con llave (`POST /pedidos-api/pedidos`)
+Comando:
+```powershell
+curl.exe -i -s -X POST https://arepas-gw-danieljose.azure-api.net/pedidos-api/pedidos -H "Ocp-Apim-Subscription-Key: <SUBSCRIPTION_KEY_REDACTED>" -H "Content-Type: application/json" --data-binary @pedido-test.json
+```
+Respuesta HTTP:
+```http
+HTTP/1.1 201 Created
+Content-Type: application/json
+Date: Sun, 29 Nov 2026 20:44:24 GMT
+Cache-Control: private
+Transfer-Encoding: chunked
+
+{"pedidoId":"2da699e1","estado":"RECIBIDO"}
+```
