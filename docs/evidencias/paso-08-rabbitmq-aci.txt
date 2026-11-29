@@ -1,0 +1,68 @@
+# Paso 8 - Evidencia RabbitMQ en Azure Container Instances (ACI)
+
+## 1. Creación y estado del contenedor (`az container show`)
+
+Comando ejecutado:
+```powershell
+az container create --resource-group rg-arepas-danieljose --location mexicocentral --name arepas-rabbit --image rabbitmq:3-management --os-type Linux --cpu 1 --memory 1.5 --ports 5672 15672 --ip-address Public --dns-name-label arepas-rabbit-danieljose --environment-variables RABBITMQ_DEFAULT_USER=arepas --secure-environment-variables RABBITMQ_DEFAULT_PASS=*** -o json
+```
+
+Consulta de estado:
+```powershell
+az container show --resource-group rg-arepas-danieljose --name arepas-rabbit --query "{name:name, location:location, provisioningState:provisioningState, instanceState:instanceView.state, fqdn:ipAddress.fqdn, ip:ipAddress.ip, ports:ipAddress.ports}" -o json
+```
+
+Salida JSON:
+```json
+{
+  "fqdn": "arepas-rabbit-danieljose.mexicocentral.azurecontainer.io",
+  "instanceState": "Running",
+  "ip": "172.195.75.63",
+  "location": "mexicocentral",
+  "name": "arepas-rabbit",
+  "ports": [
+    {
+      "port": 5672,
+      "protocol": "TCP"
+    },
+    {
+      "port": 15672,
+      "protocol": "TCP"
+    }
+  ],
+  "provisioningState": "Succeeded"
+}
+```
+
+## 2. Verificación del Panel / API de Administración (puerto 15672)
+
+Comando ejecutado:
+```powershell
+curl.exe -s -i -u "arepas:***" http://arepas-rabbit-danieljose.mexicocentral.azurecontainer.io:15672/api/overview
+```
+
+Headers HTTP:
+```http
+HTTP/1.1 200 OK
+cache-control: no-cache
+content-length: 2792
+content-security-policy: script-src 'self' 'unsafe-eval' 'unsafe-inline'; object-src 'self'
+content-type: application/json
+date: Sun, 29 Nov 2026 19:26:16 GMT
+server: Cowboy
+vary: accept, accept-encoding, origin
+```
+
+Resumen de `/api/overview`:
+- `product_name`: `RabbitMQ`
+- `product_version`: `3.13.7`
+- `rabbitmq_version`: `3.13.7`
+- `management_version`: `3.13.7`
+- `erlang_version`: `26.2.5.16`
+- `erlang_full_version`: `Erlang/OTP 26 [erts-14.2.5.12] [source] [64-bit] [smp:1:1] [ds:1:1:10] [async-threads:1] [jit:ns]`
+- `cluster_name`: `rabbit@SandboxHost-639315770705118579`
+- `listeners`:
+  - `amqp` en puerto `5672`
+  - `http` (`RabbitMQ Management`) en puerto `15672`
+  - `http/prometheus` en puerto `15692`
+  - `clustering` en puerto `25672`

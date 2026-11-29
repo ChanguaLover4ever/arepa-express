@@ -1,0 +1,137 @@
+# Arepa Express · API Gateway y RabbitMQ en Azure (DOSW Semana 14)
+
+Implementación del taller **Arepa Express** con arquitectura de microservicios en **Spring Boot (Java 21)**, **Azure API Management** como API Gateway y **RabbitMQ** en Azure Container Instances como broker de mensajería.
+
+## Parámetros del Despliegue
+
+| Parámetro | Valor |
+| :--- | :--- |
+| **Alias (`NOMBRE`)** | `danieljose` |
+| **Región (`LOC`)** | `mexicocentral` (Mexico Central) |
+| **Grupo de Recursos (`RG`)** | `rg-arepas-danieljose` |
+| **API Gateway (`APIM`)** | `arepas-gw-danieljose` (`https://arepas-gw-danieljose.azure-api.net`) |
+| **Broker RabbitMQ** | `arepas-rabbit-danieljose.mexicocentral.azurecontainer.io` (puertos `5672`, `15672`) |
+| **Exchange** | `arepas.eventos` (`topic`) |
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    C["Cliente (curl / Postman)"] -->|HTTPS + Ocp-Apim-Subscription-Key| GW["API Gateway\nAzure API Management\n(arepas-gw-danieljose)"]
+    GW -->|"GET /menu-api/menu"| M["menu-service\n(Container Apps)"]
+    GW -->|"POST /pedidos-api/pedidos"| P["pedidos-service\n(Container Apps)"]
+    P -->|"Publica pedido.creado"| R["RabbitMQ\nExchange: arepas.eventos\n(Azure Container Instances)"]
+    R -->|"Binding: pedido.* -> cola cocina.pedidos"| K["cocina-service\n(Container Apps)"]
+    R -->|"Binding: pedido.creado -> cola notificaciones.pedidos"| N["notificaciones-service\n(Container Apps)"]
+```
+
+## Estructura del Repositorio
+
+```text
+arepa-express/
+├── menu-service/             # Microservicio de catálogo de arepas (Sección 1)
+├── pedidos-service/          # Microservicio hexagonal de pedidos y publicador AMQP (Secciones 1 y 2)
+├── cocina-service/           # Consumidor RabbitMQ de cocina (Sección 2)
+├── notificaciones-service/   # Consumidor RabbitMQ de notificaciones (Sección 2)
+├── docs/evidencias/          # Salidas de consola y evidencias verificables por paso
+└── README.md
+```
+
+---
+
+## Paso 0 · Preparación de Azure
+
+- **Estado:** Completado
+- Grupo de recursos `rg-arepas-danieljose` creado en la región **`mexicocentral`** (`provisioningState: Succeeded`).
+- Extensión `containerapp` instalada/actualizada y proveedores `Microsoft.ContainerInstance`, `Microsoft.OperationalInsights`, `Microsoft.ApiManagement` y `Microsoft.App` registrados.
+- Evidencia completa: [paso-00-preparacion.txt](./docs/evidencias/paso-00-preparacion.txt)
+
+---
+
+## Sección 1 · API Gateway: una sola puerta de entrada
+
+### Paso 1 · `menu-service`
+- **Estado:** Completado
+- Proyecto Spring Boot `3.5.16` (Java 21) creado en [`menu-service/`](./menu-service/) con `MenuController` (`GET /menu`), `Dockerfile` (`eclipse-temurin:21-jre`) y `.dockerignore`.
+- Compilación `mvn clean package -DskipTests`: `BUILD SUCCESS`.
+- Prueba local en `http://localhost:8080/menu` ([paso-01-menu-local.txt](./docs/evidencias/paso-01-menu-local.txt)):
+
+```http
+HTTP/1.1 200 
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Sun, 29 Nov 2026 19:26:00 GMT
+
+[{"id":1,"nombre":"Arepa de choclo con queso","precio":9000},{"id":2,"nombre":"Arepa rellena de pollo","precio":11000},{"id":3,"nombre":"Arepa de huevo","precio":7000}]
+```
+
+### Paso 2 · `pedidos-service` (versión 1)
+- Estado: *Pendiente*
+
+### Paso 3 · Despliegue en Azure Container Apps
+- Estado: *Pendiente*
+
+### Paso 4 · Creación del API Gateway (Azure API Management)
+- Estado: *Pendiente*
+
+### Paso 5 · Publicación de APIs en el Gateway
+- Estado: *Pendiente*
+
+### Paso 6 · Pruebas del Gateway (401 sin llave / 200 con llave)
+- Estado: *Pendiente*
+
+### Paso 7 · Política Outbound (`X-Arepa-Gateway`)
+- Estado: *Pendiente*
+
+---
+
+## Sección 2 · Eventos con RabbitMQ: avisar sin esperar
+
+### Paso 8 · Levantar RabbitMQ en Azure Container Instances
+- **Estado:** Completado
+- Contenedor `arepas-rabbit` (`rabbitmq:3-management`) desplegado en `rg-arepas-danieljose` (`mexicocentral`), estado `Running`, IP pública `172.195.75.63`, FQDN `arepas-rabbit-danieljose.mexicocentral.azurecontainer.io` y puertos `5672` / `15672`.
+- Verificación de la API de administración (`GET /api/overview` en puerto `15672`): `HTTP/1.1 200 OK` (`RabbitMQ 3.13.7`).
+- Evidencia completa: [paso-08-rabbitmq-aci.txt](./docs/evidencias/paso-08-rabbitmq-aci.txt)
+
+```json
+{
+  "fqdn": "arepas-rabbit-danieljose.mexicocentral.azurecontainer.io",
+  "instanceState": "Running",
+  "ip": "172.195.75.63",
+  "location": "mexicocentral",
+  "name": "arepas-rabbit",
+  "ports": [
+    { "port": 5672, "protocol": "TCP" },
+    { "port": 15672, "protocol": "TCP" }
+  ],
+  "provisioningState": "Succeeded"
+}
+```
+
+### Paso 9 · Panel de administración de RabbitMQ
+- Estado: *Pendiente*
+
+### Paso 10 · `pedidos-service` publica evento `pedido.creado`
+- Estado: *Pendiente*
+
+### Paso 11 · `cocina-service` consume de `cocina.pedidos`
+- Estado: *Pendiente*
+
+### Paso 12 · `notificaciones-service` consume de `notificaciones.pedidos`
+- Estado: *Pendiente*
+
+### Paso 13 · Despliegue y conexión con el broker
+- Estado: *Pendiente*
+
+### Paso 14 · Prueba de punta a punta
+- Estado: *Pendiente*
+
+---
+
+## Experimentos
+
+- *Pendiente al finalizar la Sección 2.*
+
+## Preguntas de Análisis
+
+- *Pendiente al finalizar los experimentos.*

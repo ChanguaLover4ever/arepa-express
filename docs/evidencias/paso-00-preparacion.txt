@@ -1,0 +1,27 @@
+=== PASO 0 · PREPARACIÓN DE AZURE (mexicocentral) ===
+Suscripción: Azure for Students (8de8a954-9f53-4df1-a417-74784c78ab46)
+Usuario: daniel.villamizar-c@mail.escuelaing.edu.co
+Alias (NOMBRE): danieljose
+Región (LOC): mexicocentral
+Grupo de recursos (RG): rg-arepas-danieljose
+
+--- Grupo de recursos ---
+{
+  "id": "/subscriptions/8de8a954-9f53-4df1-a417-74784c78ab46/resourceGroups/rg-arepas-danieljose",
+  "location": "mexicocentral",
+  "managedBy": null,
+  "name": "rg-arepas-danieljose",
+  "properties": {
+    "provisioningState": "Succeeded"
+  },
+  "tags": null,
+  "type": "Microsoft.Resources/resourceGroups"
+}
+
+--- Estado de proveedores ---
+Namespace                      State
+-----------------------------  -----------
+Microsoft.App                  Registering (iniciado; completado antes de Paso 3)
+Microsoft.OperationalInsights  Registered
+Microsoft.ApiManagement        Registered
+Microsoft.ContainerInstance    Registered
