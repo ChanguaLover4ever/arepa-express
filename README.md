@@ -1,6 +1,15 @@
 # Arepa Express · API Gateway y RabbitMQ en Azure (DOSW Semana 14)
 
-Implementación del taller **Arepa Express** con arquitectura de microservicios en **Spring Boot (Java 21)**, **Azure API Management** como API Gateway y **RabbitMQ** en Azure Container Instances como broker de mensajería.
+Implementación completa del taller **Arepa Express** con arquitectura de microservicios en **Spring Boot 3.5.16 (Java 21)**, **Azure API Management** como API Gateway y **RabbitMQ 3.13.7** en Azure Container Instances como broker de mensajería.
+
+## Repositorio de los 4 Microservicios
+
+| Microservicio | Rol en la arquitectura | Enlace directo en el repositorio | URL desplegada en Azure Container Apps |
+| :--- | :--- | :--- | :--- |
+| **`menu-service`** | Catálogo síncrono de arepas (`GET /menu`) | [`menu-service/`](./menu-service/) | `https://menu-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io` |
+| **`pedidos-service`** | Recepción hexagonal de pedidos (`POST /pedidos`) + publicador AMQP | [`pedidos-service/`](./pedidos-service/) | `https://pedidos-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io` |
+| **`cocina-service`** | Consumidor de cola durable `cocina.pedidos` (`pedido.*`) | [`cocina-service/`](./cocina-service/) | Interno (`arepas-env`, `minReplicas: 1`) |
+| **`notificaciones-service`** | Consumidor de cola durable `notificaciones.pedidos` (`pedido.creado`) | [`notificaciones-service/`](./notificaciones-service/) | Interno (`arepas-env`, `minReplicas: 1`) |
 
 ## Parámetros del Despliegue
 
@@ -11,9 +20,9 @@ Implementación del taller **Arepa Express** con arquitectura de microservicios 
 | **Grupo de Recursos (`RG`)** | `rg-arepas-danieljose` |
 | **API Gateway (`APIM`)** | `arepas-gw-danieljose` (`https://arepas-gw-danieljose.azure-api.net`) |
 | **Broker RabbitMQ** | `arepas-rabbit-danieljose.mexicocentral.azurecontainer.io` (puertos `5672`, `15672`) |
-| **Exchange** | `arepas.eventos` (`topic`) |
+| **Exchange** | `arepas.eventos` (`topic`, `durable: true`) |
 
-## Arquitectura
+## Arquitectura General
 
 ```mermaid
 flowchart LR
@@ -25,244 +34,111 @@ flowchart LR
     R -->|"Binding: pedido.creado -> cola notificaciones.pedidos"| N["notificaciones-service\n(Container Apps)"]
 ```
 
-## Estructura del Repositorio
-
-```text
-arepa-express/
-├── menu-service/             # Microservicio de catálogo de arepas (Sección 1)
-├── pedidos-service/          # Microservicio hexagonal de pedidos y publicador AMQP (Secciones 1 y 2)
-├── cocina-service/           # Consumidor RabbitMQ de cocina (Sección 2)
-├── notificaciones-service/   # Consumidor RabbitMQ de notificaciones (Sección 2)
-├── docs/evidencias/          # Salidas de consola y evidencias verificables por paso
-└── README.md
-```
-
----
-
-## Resumen de Implementación
-
-### Sección 1 · API Gateway (`Azure API Management`)
-Se centralizó el acceso externo de **Arepa Express** detrás de **Azure API Management** (`arepas-gw-danieljose`, plan `Consumption` en `Mexico Central`, `https://arepas-gw-danieljose.azure-api.net`):
-- **Puerta única y desacoplamiento:** Los clientes únicamente conocen la URL del gateway, el cual enruta `/menu-api/menu` hacia `menu-service` y `/pedidos-api/pedidos` hacia `pedidos-service` en Azure Container Apps (`arepas-env`).
-- **Seguridad en el borde (`Ocp-Apim-Subscription-Key`):** Ambas APIs tienen `subscriptionRequired: true`. Las peticiones sin llave son rechazadas en el borde con `HTTP/1.1 401 Access Denied` sin alcanzar los microservicios; al incluir la llave válida, APIM responde `200 OK` y `201 Created`.
-- **Políticas declarativas:** Se configuró una política XML `<outbound>` en `menu-api` con `<set-header name="X-Arepa-Gateway" exists-action="override"><value>DOSW Company</value></set-header>`, agregando el encabezado en todas las respuestas de `/menu-api/menu` sin modificar `menu-service`.
-
-### Sección 2 · Eventos Asíncronos con `RabbitMQ`
-Se desacopló la recepción de pedidos de su preparación y notificación usando **RabbitMQ 3.13.7** (`rabbitmq:3-management`) en Azure Container Instances (`arepas-rabbit-danieljose.mexicocentral.azurecontainer.io`):
-- **Productor hexagonal (`pedidos-service` v2):** Expone el puerto de salida `PedidoEventPublisher`, implementado por `RabbitPedidoEventPublisherImpl`, que serializa `PedidoCreadoEvent` a JSON y lo publica en el `TopicExchange` **`arepas.eventos`** con la routing key **`pedido.creado`**, respondiendo inmediatamente `201 Created` (`RECIBIDO`) sin esperar a los consumidores.
-- **Consumidores independientes (1 a N):**
-  - `cocina-service` declara la cola durable `cocina.pedidos` con binding `pedido.*` (`minReplicas: 1`), simula 3 s de preparación en plancha y registra el inicio y fin de cada pedido.
-  - `notificaciones-service` declara su propia cola durable `notificaciones.pedidos` con binding `pedido.creado` (`minReplicas: 1`) y emite el aviso al cliente en paralelo.
-
 ---
 
 ## Paso 0 · Preparación de Azure
 
-- **Estado:** Completado
-- Grupo de recursos `rg-arepas-danieljose` creado en la región **`mexicocentral`** (`provisioningState: Succeeded`).
-- Extensión `containerapp` instalada/actualizada y proveedores `Microsoft.ContainerInstance`, `Microsoft.OperationalInsights`, `Microsoft.ApiManagement` y `Microsoft.App` registrados.
-- Evidencia completa: [paso-00-preparacion.txt](./docs/evidencias/paso-00-preparacion.txt)
+Se creó el grupo de recursos `rg-arepas-danieljose` en la región **`mexicocentral`** (`provisioningState: Succeeded`), se instaló la extensión `containerapp` de Azure CLI y se registraron los proveedores `Microsoft.ContainerInstance`, `Microsoft.OperationalInsights`, `Microsoft.ApiManagement` y `Microsoft.App`.
+- Evidencia de consola: [paso-00-preparacion.txt](./docs/evidencias/paso-00-preparacion.txt)
 
 ---
 
 ## Sección 1 · API Gateway: una sola puerta de entrada
 
-### Paso 1 · `menu-service`
-- **Estado:** Completado
-- Proyecto Spring Boot `3.5.16` (Java 21) creado en [`menu-service/`](./menu-service/) con `MenuController` (`GET /menu`), `Dockerfile` (`eclipse-temurin:21-jre`) y `.dockerignore`.
-- Compilación `mvn clean package -DskipTests`: `BUILD SUCCESS`.
-- Prueba local en `http://localhost:8080/menu` ([paso-01-menu-local.txt](./docs/evidencias/paso-01-menu-local.txt)):
+En esta primera sección construimos la base síncrona de **Arepa Express** con Spring Boot (Java 21), contenedores en **Azure Container Apps** y una puerta única de entrada mediante **Azure API Management (APIM)**. El objetivo fue que cada microservicio tuviera una responsabilidad clara y que ningún cliente dependiera de las URLs internas de los contenedores, centralizando en el gateway el enrutamiento, el control de acceso por llave y las transformaciones de respuesta.
 
-```http
-HTTP/1.1 200 
-Content-Type: application/json
-Transfer-Encoding: chunked
-Date: Sun, 29 Nov 2026 19:26:00 GMT
+### Paso 1 · Creación y prueba local de `menu-service`
+Partimos creando [`menu-service/`](./menu-service/) con `spring-boot-starter-web`, fijando `<java.version>21</java.version>` y `<maven.compiler.release>21</maven.compiler.release>` en el `pom.xml` para que el bytecode coincidiera exactamente con la imagen `eclipse-temurin:21-jre` del `Dockerfile` (ya que la máquina local tenía JDK 25). Su controlador `MenuController` expone `GET /menu` devolviendo el catálogo JSON de 3 arepas. Al ejecutarlo localmente en el puerto `8080`, respondió `HTTP/1.1 200` con las tres arepas configuradas.
+- Evidencia: [paso-01-menu-local.txt](./docs/evidencias/paso-01-menu-local.txt)
 
-[{"id":1,"nombre":"Arepa de choclo con queso","precio":9000},{"id":2,"nombre":"Arepa rellena de pollo","precio":11000},{"id":3,"nombre":"Arepa de huevo","precio":7000}]
-```
+### Paso 2 · Creación de `pedidos-service` (v1) en arquitectura hexagonal
+Construimos [`pedidos-service/`](./pedidos-service/) con arquitectura hexagonal desde el inicio para aislar el negocio del protocolo HTTP y dejar listo el terreno para RabbitMQ en la Sección 2:
+- **Dominio (`domain`):** `CrearPedidoRequest` y puerto de entrada `CrearPedidoUseCase`.
+- **Aplicación (`application`):** `CrearPedidoUseCaseImpl`, encargado de generar el identificador único corto de cada pedido.
+- **Infraestructura (`infrastructure`):** controlador REST `PedidoController` (`POST /pedidos`).
 
-### Paso 2 · `pedidos-service` (versión 1)
-- **Estado:** Completado
-- Proyecto Maven Spring Boot `3.5.16` (Java 21) creado con arquitectura hexagonal en [`pedidos-service/`](./pedidos-service/):
-  - `domain/model/CrearPedidoRequest.java`
-  - `domain/port/in/CrearPedidoUseCase.java`
-  - `application/usecase/CrearPedidoUseCaseImpl.java`
-  - `infrastructure/adapter/in/rest/PedidoController.java` (`POST /pedidos`)
-  - `Dockerfile` (`eclipse-temurin:21-jre`) y `.dockerignore`
-- Compilación `mvn clean package -DskipTests`: `BUILD SUCCESS`.
-- Prueba local `POST http://localhost:8080/pedidos` ([paso-02-pedidos-local.txt](./docs/evidencias/paso-02-pedidos-local.txt)):
+Al compilar con Maven (`BUILD SUCCESS`) y probar `POST http://localhost:8080/pedidos` con `{"cliente":"Laura","arepas":["choclo","huevo"]}`, devolvió `HTTP/1.1 201` con `{"estado":"RECIBIDO","pedidoId":"554cd7ba"}`.
+- Evidencia: [paso-02-pedidos-local.txt](./docs/evidencias/paso-02-pedidos-local.txt)
 
-```http
-HTTP/1.1 201 
-Content-Type: application/json
-Transfer-Encoding: chunked
-Date: Sun, 29 Nov 2026 19:44:35 GMT
+### Paso 3 · Despliegue de ambos microservicios en Azure Container Apps
+Desplegamos ambos servicios en `rg-arepas-danieljose` (`mexicocentral`) dentro del ambiente `arepas-env` y el registro de imágenes `ca6889f753aaacr.azurecr.io`, exponiendo el puerto `8080`. Como `arepas-env` quedó provisionado en modo *Express* (que no soporta identidad administrada del sistema contra ACR), configuramos credenciales del registro para ambos Container Apps. Ambos arrancaron en estado `Running` respondiendo correctamente:
+- `GET https://menu-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io/menu` → `HTTP/1.1 200 OK`
+- `POST https://pedidos-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io/pedidos` → `HTTP/1.1 201 Created` (`{"estado":"RECIBIDO","pedidoId":"98af0ad0"}`)
+- Evidencia: [paso-03-containerapps-deploy.txt](./docs/evidencias/paso-03-containerapps-deploy.txt)
 
-{"estado":"RECIBIDO","pedidoId":"554cd7ba"}
-```
+### Paso 4 · Creación del API Gateway con Azure API Management
+Aprovisionamos la instancia **`arepas-gw-danieljose`** en `Mexico Central` con el SKU **`Consumption`**, un modelo *serverless* de pago por llamada ideal para montar un gateway de entrada sin mantener instancias dedicadas costosas. Al finalizar quedó en `provisioningState: Succeeded` bajo `https://arepas-gw-danieljose.azure-api.net`.
+- Evidencia: [paso-04-apim-gateway.txt](./docs/evidencias/paso-04-apim-gateway.txt)
 
-### Paso 3 · Despliegue en Azure Container Apps
-- **Estado:** Completado
-- Ambiente `arepas-env` y registro `ca6889f753aaacr.azurecr.io` creados en `rg-arepas-danieljose` (`mexicocentral`).
-- Servicios desplegados y en ejecución (`provisioningState: Succeeded`, `runningStatus: Running`):
-  - `MENU_URL`: `https://menu-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io`
-  - `PEDIDOS_URL`: `https://pedidos-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io`
-- Verificación HTTP directa ([paso-03-containerapps-deploy.txt](./docs/evidencias/paso-03-containerapps-deploy.txt)):
-  - `GET https://menu-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io/menu` -> `HTTP/1.1 200 OK`
-  - `POST https://pedidos-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io/pedidos` -> `HTTP/1.1 201 Created` (`{"estado":"RECIBIDO","pedidoId":"98af0ad0"}`)
+### Paso 5 · Publicación de `menu-api` y `pedidos-api` en el gateway
+Registramos dentro de APIM las dos APIs públicas apuntando a los FQDNs de Container Apps:
+- `menu-api` (`/menu-api` → `menu-service`), operación `GET /menu`.
+- `pedidos-api` (`/pedidos-api` → `pedidos-service`), operación `POST /pedidos`.
 
-### Paso 4 · Creación del API Gateway (Azure API Management)
-- **Estado:** Completado
-- Instancia de Azure API Management `arepas-gw-danieljose` creada en `rg-arepas-danieljose` (`Mexico Central`) con SKU **`Consumption`**.
-- Gateway URL: `https://arepas-gw-danieljose.azure-api.net` (`provisioningState: Succeeded`).
-- Evidencia completa: [paso-04-apim-gateway.txt](./docs/evidencias/paso-04-apim-gateway.txt)
+Ambas se publicaron exclusivamente por `https` y con `subscriptionRequired: true`, desacoplando por completo al cliente de las direcciones reales de los microservicios.
+- Evidencia: [paso-05-apim-apis.txt](./docs/evidencias/paso-05-apim-apis.txt)
 
-```json
-{
-  "gatewayUrl": "https://arepas-gw-danieljose.azure-api.net",
-  "location": "Mexico Central",
-  "name": "arepas-gw-danieljose",
-  "provisioningState": "Succeeded",
-  "sku": "Consumption"
-}
-```
+### Paso 6 · Pruebas del gateway: rechazo `401` sin llave y acceso `200`/`201` con llave
+Verificamos el control de acceso en el borde en tres pruebas:
+1. **Sin llave (`GET /menu-api/menu`):** el gateway bloqueó la petición directamente con **`HTTP/1.1 401 Access Denied`** sin que el tráfico llegara a `menu-service`.
+2. **Con llave (`Ocp-Apim-Subscription-Key` en `GET /menu-api/menu`):** el gateway reenvió la solicitud al backend y respondió **`HTTP/1.1 200 OK`** con las 3 arepas.
+3. **Con llave (`POST /pedidos-api/pedidos`):** respondió **`HTTP/1.1 201 Created`** con `{"pedidoId":"2da699e1","estado":"RECIBIDO"}`.
 
-### Paso 5 · Publicación de APIs en el Gateway
-- **Estado:** Completado
-- Publicadas las dos APIs y sus operaciones en `arepas-gw-danieljose` con llave de suscripción obligatoria (`subscriptionRequired: true`, header `Ocp-Apim-Subscription-Key`):
-  - `menu-api` (`/menu-api` -> `https://menu-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io`), operación `GET /menu`.
-  - `pedidos-api` (`/pedidos-api` -> `https://pedidos-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io`), operación `POST /pedidos`.
-- Evidencia completa: [paso-05-apim-apis.txt](./docs/evidencias/paso-05-apim-apis.txt)
+![Captura 401 sin llave en el API Gateway](./docs/capturas/01-gateway-401-sin-llave.png)
+- Evidencia textual completa: [paso-06-apim-pruebas.txt](./docs/evidencias/paso-06-apim-pruebas.txt)
 
-### Paso 6 · Pruebas del Gateway (401 sin llave / 200 con llave)
-- **Estado:** Completado
-- **Sin llave (`GET /menu-api/menu`):** El gateway rechazó la petición antes de alcanzar el backend:
-  ```http
-  HTTP/1.1 401 Access Denied
-  { "statusCode": 401, "message": "Access denied due to missing subscription key. Make sure to include subscription key when making requests to an API." }
-  ```
-- **Con llave (`Ocp-Apim-Subscription-Key`):**
-  - `GET https://arepas-gw-danieljose.azure-api.net/menu-api/menu` -> `HTTP/1.1 200 OK`
-  - `POST https://arepas-gw-danieljose.azure-api.net/pedidos-api/pedidos` -> `HTTP/1.1 201 Created` (`{"pedidoId":"2da699e1","estado":"RECIBIDO"}`)
-- Evidencia completa: [paso-06-apim-pruebas.txt](./docs/evidencias/paso-06-apim-pruebas.txt)
+### Paso 7 · Política `<outbound>` en `menu-api` (`X-Arepa-Gateway: DOSW Company`)
+Aplicamos una política XML en la fase `<outbound>` de `menu-api` con `<set-header name="X-Arepa-Gateway" exists-action="override"><value>DOSW Company</value></set-header>`. Al repetir la consulta `GET /menu-api/menu` con llave de suscripción, la respuesta `HTTP/1.1 200 OK` incluyó el encabezado `X-Arepa-Gateway: DOSW Company` sin haber tocado una sola línea de código de `menu-service`.
 
-### Paso 7 · Política Outbound (`X-Arepa-Gateway`)
-- **Estado:** Completado
-- Aplicada política XML `<outbound>` en `menu-api` dentro de `arepas-gw-danieljose` para firmar cada respuesta con el header `X-Arepa-Gateway: DOSW Company` sin modificar `menu-service`.
-- Prueba `GET https://arepas-gw-danieljose.azure-api.net/menu-api/menu` con llave ([paso-07-apim-politica.txt](./docs/evidencias/paso-07-apim-politica.txt)):
-
-```http
-HTTP/1.1 200 OK
-Content-Type: application/json
-Date: Sun, 29 Nov 2026 21:07:59 GMT
-Cache-Control: private
-Transfer-Encoding: chunked
-X-Arepa-Gateway: DOSW Company
-
-[{"id":1,"nombre":"Arepa de choclo con queso","precio":9000},{"id":2,"nombre":"Arepa rellena de pollo","precio":11000},{"id":3,"nombre":"Arepa de huevo","precio":7000}]
-```
+![Captura 200 con llave y header X-Arepa-Gateway](./docs/capturas/02-gateway-200-header-politica.png)
+- Evidencia textual completa: [paso-07-apim-politica.txt](./docs/evidencias/paso-07-apim-politica.txt)
 
 ---
 
 ## Sección 2 · Eventos con RabbitMQ: avisar sin esperar
 
-### Paso 8 · Levantar RabbitMQ en Azure Container Instances
-- **Estado:** Completado
-- Contenedor `arepas-rabbit` (`rabbitmq:3-management`) desplegado en `rg-arepas-danieljose` (`mexicocentral`), estado `Running`, IP pública `172.195.75.63`, FQDN `arepas-rabbit-danieljose.mexicocentral.azurecontainer.io` y puertos `5672` / `15672`.
-- Verificación de la API de administración (`GET /api/overview` en puerto `15672`): `HTTP/1.1 200 OK` (`RabbitMQ 3.13.7`).
-- Evidencia completa: [paso-08-rabbitmq-aci.txt](./docs/evidencias/paso-08-rabbitmq-aci.txt)
+En esta segunda sección convertimos el flujo de pedidos en una arquitectura orientada a eventos. Si `pedidos-service` llamara por HTTP a la cocina y a notificaciones, el cliente tendría que esperar los 3 segundos de preparación y el sistema fallaría si algún consumidor estuviera reiniciándose. Al introducir **RabbitMQ**, `pedidos-service` publica un único evento de dominio y responde de inmediato, mientras cada interesado consume el aviso desde su propia cola durable a su propio ritmo.
 
-```json
-{
-  "fqdn": "arepas-rabbit-danieljose.mexicocentral.azurecontainer.io",
-  "instanceState": "Running",
-  "ip": "172.195.75.63",
-  "location": "mexicocentral",
-  "name": "arepas-rabbit",
-  "ports": [
-    { "port": 5672, "protocol": "TCP" },
-    { "port": 15672, "protocol": "TCP" }
-  ],
-  "provisioningState": "Succeeded"
-}
-```
+### Paso 8 · Levantar RabbitMQ en Azure Container Instances (ACI)
+Desplegamos el contenedor `arepas-rabbit` con la imagen `rabbitmq:3-management` (`RabbitMQ 3.13.7` / `Erlang 26.2.5.16`) en `rg-arepas-danieljose` (`mexicocentral`) bajo el FQDN `arepas-rabbit-danieljose.mexicocentral.azurecontainer.io`. Se abrieron los puertos **`5672`** (AMQP para los microservicios) y **`15672`** (Management UI y API HTTP).
+- Evidencia: [paso-08-rabbitmq-aci.txt](./docs/evidencias/paso-08-rabbitmq-aci.txt)
 
-### Paso 9 · Panel de administración de RabbitMQ
-- **Estado:** Completado
-- Panel web verificado en `http://arepas-rabbit-danieljose.mexicocentral.azurecontainer.io:15672` (`HTTP/1.1 200 OK`, `<title>RabbitMQ Management</title>`).
-- Autenticación verificada en `/api/whoami`: usuario `arepas` con rol `administrator`.
-- Estado inicial del vhost `/`: exchanges por defecto presentes (`amq.direct`, `amq.fanout`, `amq.headers`, `amq.match`, `amq.topic`, `amq.rabbitmq.trace`) y `[]` colas en `/api/queues` antes de desplegar productores y consumidores.
-- Evidencia completa: [paso-09-rabbitmq-panel.txt](./docs/evidencias/paso-09-rabbitmq-panel.txt)
+### Paso 9 · Verificación inicial del panel de administración de RabbitMQ
+Comprobamos el acceso web al panel en `http://arepas-rabbit-danieljose.mexicocentral.azurecontainer.io:15672` (`HTTP/1.1 200 OK`) y la autenticación del usuario administrador `arepas` vía `/api/whoami`. En ese punto inicial el virtual host `/` solo tenía los exchanges internos por defecto (`amq.topic`, `amq.direct`, etc.) y `[]` colas declaradas.
+- Evidencia: [paso-09-rabbitmq-panel.txt](./docs/evidencias/paso-09-rabbitmq-panel.txt)
 
-### Paso 10 · `pedidos-service` publica evento `pedido.creado`
-- **Estado:** Completado
-- Actualizado [`pedidos-service/`](./pedidos-service/) a versión 2 hexagonal con `spring-boot-starter-amqp`:
-  - Evento de dominio: `domain/model/PedidoCreadoEvent.java`
-  - Puerto de salida: `domain/port/out/PedidoEventPublisher.java`
-  - Configuración AMQP: `infrastructure/config/RabbitConfig.java` (`TopicExchange("arepas.eventos")` + `Jackson2JsonMessageConverter`)
-  - Adaptador de salida: `infrastructure/adapter/out/messaging/RabbitPedidoEventPublisherImpl.java` (routing key `pedido.creado`)
-  - Caso de uso v2: `application/usecase/CrearPedidoUseCaseImpl.java`
-- Compilación `mvn clean package -DskipTests`: `BUILD SUCCESS`.
-- Evidencia completa: [paso-10-pedidos-eventos.txt](./docs/evidencias/paso-10-pedidos-eventos.txt)
+### Paso 10 · `pedidos-service` v2 publica el evento `pedido.creado`
+Agregamos `spring-boot-starter-amqp` a [`pedidos-service/`](./pedidos-service/) manteniendo intacta la arquitectura hexagonal:
+- **Dominio:** `PedidoCreadoEvent` (`pedidoId`, `cliente`, `arepas`, `fecha`) y el puerto de salida `PedidoEventPublisher`.
+- **Aplicación:** `CrearPedidoUseCaseImpl` invoca al puerto de salida tras generar el ID del pedido, sin conocer detalles del broker.
+- **Infraestructura:** `RabbitConfig` declara el `TopicExchange` **`arepas.eventos`** con `Jackson2JsonMessageConverter`, y `RabbitPedidoEventPublisherImpl` envía el JSON con `RabbitTemplate.convertAndSend("arepas.eventos", "pedido.creado", evento)`.
+- Evidencia: [paso-10-pedidos-eventos.txt](./docs/evidencias/paso-10-pedidos-eventos.txt)
 
-### Paso 11 · `cocina-service` consume de `cocina.pedidos`
-- **Estado:** Completado
-- Proyecto Spring Boot `3.5.16` (Java 21) creado en [`cocina-service/`](./cocina-service/) con `spring-boot-starter-web` y `spring-boot-starter-amqp`:
-  - Exchange `TopicExchange("arepas.eventos")`
-  - Cola durable `cocina.pedidos` (`durable = true`)
-  - Binding `pedido.*` sobre `arepas.eventos`
-  - `Jackson2JsonMessageConverter` (`setAlwaysConvertToInferredType(true)`)
-  - Consumidor `CocinaListener` con `@RabbitListener(queues = "cocina.pedidos")`
-- Compilación `mvn clean package -DskipTests`: `BUILD SUCCESS`.
-- Evidencia completa: [paso-11-cocina-service.txt](./docs/evidencias/paso-11-cocina-service.txt)
+### Paso 11 · Creación de `cocina-service` consumidor de `cocina.pedidos`
+Creamos [`cocina-service/`](./cocina-service/) con `spring-boot-starter-web` y `spring-boot-starter-amqp`. En `RabbitConfig` declara la cola durable **`cocina.pedidos`** (`durable = true`) enlazada al exchange `arepas.eventos` mediante el binding **`pedido.*`**, además de un `Jackson2JsonMessageConverter` con `setAlwaysConvertToInferredType(true)` para deserializar directamente al `PedidoCreadoEvent` local sin acoplar nombres de paquetes Java. Su `CocinaListener` simula 3 segundos en la plancha (`Thread.sleep(3000)`) y registra inicio y finalización en logs.
+- Evidencia: [paso-11-cocina-service.txt](./docs/evidencias/paso-11-cocina-service.txt)
 
-### Paso 12 · `notificaciones-service` consume de `notificaciones.pedidos`
-- **Estado:** Completado
-- Proyecto Spring Boot `3.5.16` (Java 21) creado en [`notificaciones-service/`](./notificaciones-service/) con `spring-boot-starter-web` y `spring-boot-starter-amqp`:
-  - Exchange `TopicExchange("arepas.eventos")`
-  - Cola durable `notificaciones.pedidos` (`durable = true`)
-  - Binding `pedido.creado` sobre `arepas.eventos`
-  - `Jackson2JsonMessageConverter` (`setAlwaysConvertToInferredType(true)`)
-  - Consumidor `NotificacionesListener` con `@RabbitListener(queues = "notificaciones.pedidos")`
-- Compilación `mvn clean package -DskipTests`: `BUILD SUCCESS`.
-- Evidencia completa: [paso-12-notificaciones-service.txt](./docs/evidencias/paso-12-notificaciones-service.txt)
+### Paso 12 · Creación de `notificaciones-service` consumidor de `notificaciones.pedidos`
+Creamos [`notificaciones-service/`](./notificaciones-service/) con una estructura equivalente, pero declarando **su propia cola durable** **`notificaciones.pedidos`** unida a `arepas.eventos` con el binding exacto **`pedido.creado`**. Al tener cada servicio su cola independiente conectada al mismo *Topic Exchange*, ambos reciben copia de cada pedido nuevo (patrón *pub/sub* uno a muchos) sin bloquearse entre sí.
+- Evidencia: [paso-12-notificaciones-service.txt](./docs/evidencias/paso-12-notificaciones-service.txt)
 
-### Paso 13 · Despliegue y conexión con el broker
-- **Estado:** Completado
-- Desplegados en Azure Container Apps (`arepas-env`) y conectados a `arepas-rabbit-danieljose.mexicocentral.azurecontainer.io:5672`:
-  - `cocina-service` (`ca6889f753aaacr.azurecr.io/cocina-service:v1`, ingress `internal`, `minReplicas: 1`, `maxReplicas: 1`, estado `Running`)
-  - `notificaciones-service` (`ca6889f753aaacr.azurecr.io/notificaciones-service:v1`, ingress `internal`, `minReplicas: 1`, `maxReplicas: 1`, estado `Running`)
-  - `pedidos-service` actualizado a `ca6889f753aaacr.azurecr.io/pedidos-service:v2` (ingress `external`, estado `Running`)
-- Verificación en RabbitMQ (`/api/queues` y bindings de `arepas.eventos`):
-  - Cola durable `cocina.pedidos` (`consumers: 1`, binding `pedido.*`)
-  - Cola durable `notificaciones.pedidos` (`consumers: 1`, binding `pedido.creado`)
-- Evidencia completa: [paso-13-despliegue-broker.txt](./docs/evidencias/paso-13-despliegue-broker.txt)
+### Paso 13 · Despliegue en Azure Container Apps y conexión con el broker
+Construimos las imágenes en `ca6889f753aaacr.azurecr.io` (`az acr build`) y desplegamos `cocina-service:v1`, `notificaciones-service:v1` y la actualización `pedidos-service:v2` inyectando `RABBIT_HOST`, `RABBIT_USER` y `RABBIT_PASS`. En ambos consumidores fijamos **`--ingress internal`** y **`--min-replicas 1 --max-replicas 1`**: como no reciben peticiones HTTP externas, si escalaran a cero Azure apagaría los contenedores y nadie quedaría escuchando las colas AMQP. Verificamos en RabbitMQ que `cocina.pedidos` y `notificaciones.pedidos` aparecían activas con `consumers: 1` cada una.
+- Evidencia: [paso-13-despliegue-broker.txt](./docs/evidencias/paso-13-despliegue-broker.txt)
 
-### Paso 14 · Prueba de punta a punta
-- **Estado:** Completado
-- Pedido enviado a través del API Gateway (`POST https://arepas-gw-danieljose.azure-api.net/pedidos-api/pedidos`) con body `{"cliente":"Andrés","arepas":["pollo","choclo"]}`:
-  ```http
-  HTTP/1.1 201 Created
-  Content-Type: application/json
-  Date: Sun, 29 Nov 2026 21:09:00 GMT
-  Cache-Control: private
-  Transfer-Encoding: chunked
+### Paso 14 · Prueba de punta a punta (E2E) desde el API Gateway
+Enviamos el pedido `{"cliente":"Andrés","arepas":["pollo","choclo"]}` por `POST https://arepas-gw-danieljose.azure-api.net/pedidos-api/pedidos` con la llave de suscripción:
+- El gateway respondió inmediatamente **`HTTP/1.1 201 Created`** con `{"pedidoId":"31742603","estado":"RECIBIDO"}` *(en un primer intento previo hubo un 502 por cold start desde 0 réplicas de `pedidos-service`, aunque también alcanzó RabbitMQ)*.
+- En los logs en vivo de **`notificaciones-service`** (`21:09:00.837Z`) y **`cocina-service`** (`21:09:00.839Z` → `21:09:03.841Z`), ambos servicios procesaron exactamente el mismo `pedidoId` **`31742603`**.
 
-  {"pedidoId":"31742603","estado":"RECIBIDO"}
-  ```
-- Logs en vivo verificando el procesamiento asíncrono del mismo `pedidoId` (`31742603`) en ambos consumidores:
-  - **`cocina-service`:**
-    ```text
-    2026-11-29T21:09:00.839Z  INFO ... CocinaListener : 🔥 Preparando [pollo, choclo] para Andrés (pedido 31742603)
-    2026-11-29T21:09:03.841Z  INFO ... CocinaListener : ✅ Pedido 31742603 listo
-    ```
-  - **`notificaciones-service`:**
-    ```text
-    2026-11-29T21:09:00.837Z  INFO ... NotificacionesListener : 📲 Hola Andrés, recibimos tu pedido 31742603. ¡Ya lo estamos preparando!
-    ```
-- Estadísticas verificadas en RabbitMQ: `arepas.eventos` (`publish_in: 2`, `publish_out: 4`), `cocina.pedidos` (`publish: 2`, `deliver: 2`, `ack: 2`) y `notificaciones.pedidos` (`publish: 2`, `deliver: 2`, `ack: 2`).
-- Evidencia completa: [paso-14-prueba-punta-a-punta.txt](./docs/evidencias/paso-14-prueba-punta-a-punta.txt)
+![Captura de logs de cocina y notificaciones procesando el mismo pedido](./docs/capturas/05-logs-cocina-notificaciones.png)
+
+#### Panel de RabbitMQ: Colas, Exchange `arepas.eventos` y Bindings
+![Captura del panel de RabbitMQ mostrando las colas](./docs/capturas/03-rabbitmq-colas.png)
+
+![Captura del panel de RabbitMQ mostrando exchange arepas.eventos y sus bindings](./docs/capturas/04-rabbitmq-exchange-bindings.png)
+
+- Evidencia textual completa: [paso-14-prueba-punta-a-punta.txt](./docs/evidencias/paso-14-prueba-punta-a-punta.txt)
 
 ---
 
