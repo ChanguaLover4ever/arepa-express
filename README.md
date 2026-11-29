@@ -39,6 +39,23 @@ arepa-express/
 
 ---
 
+## Resumen de Implementación
+
+### Sección 1 · API Gateway (`Azure API Management`)
+Se centralizó el acceso externo de **Arepa Express** detrás de **Azure API Management** (`arepas-gw-danieljose`, plan `Consumption` en `Mexico Central`, `https://arepas-gw-danieljose.azure-api.net`):
+- **Puerta única y desacoplamiento:** Los clientes únicamente conocen la URL del gateway, el cual enruta `/menu-api/menu` hacia `menu-service` y `/pedidos-api/pedidos` hacia `pedidos-service` en Azure Container Apps (`arepas-env`).
+- **Seguridad en el borde (`Ocp-Apim-Subscription-Key`):** Ambas APIs tienen `subscriptionRequired: true`. Las peticiones sin llave son rechazadas en el borde con `HTTP/1.1 401 Access Denied` sin alcanzar los microservicios; al incluir la llave válida, APIM responde `200 OK` y `201 Created`.
+- **Políticas declarativas:** Se configuró una política XML `<outbound>` en `menu-api` con `<set-header name="X-Arepa-Gateway" exists-action="override"><value>DOSW Company</value></set-header>`, agregando el encabezado en todas las respuestas de `/menu-api/menu` sin modificar `menu-service`.
+
+### Sección 2 · Eventos Asíncronos con `RabbitMQ`
+Se desacopló la recepción de pedidos de su preparación y notificación usando **RabbitMQ 3.13.7** (`rabbitmq:3-management`) en Azure Container Instances (`arepas-rabbit-danieljose.mexicocentral.azurecontainer.io`):
+- **Productor hexagonal (`pedidos-service` v2):** Expone el puerto de salida `PedidoEventPublisher`, implementado por `RabbitPedidoEventPublisherImpl`, que serializa `PedidoCreadoEvent` a JSON y lo publica en el `TopicExchange` **`arepas.eventos`** con la routing key **`pedido.creado`**, respondiendo inmediatamente `201 Created` (`RECIBIDO`) sin esperar a los consumidores.
+- **Consumidores independientes (1 a N):**
+  - `cocina-service` declara la cola durable `cocina.pedidos` con binding `pedido.*` (`minReplicas: 1`), simula 3 s de preparación en plancha y registra el inicio y fin de cada pedido.
+  - `notificaciones-service` declara su propia cola durable `notificaciones.pedidos` con binding `pedido.creado` (`minReplicas: 1`) y emite el aviso al cliente en paralelo.
+
+---
+
 ## Paso 0 · Preparación de Azure
 
 - **Estado:** Completado
@@ -251,8 +268,56 @@ X-Arepa-Gateway: DOSW Company
 
 ## Experimentos
 
-- *Pendiente al finalizar la Sección 2.*
+Evidencia completa en consola y API de RabbitMQ: [experimentos-rabbitmq.txt](./docs/evidencias/experimentos-rabbitmq.txt)
+
+### Experimento 1 · Uno a muchos (Pub/Sub por Topic Exchange)
+- **Comportamiento observado:** Al enviar un único pedido (`31742603`) a `POST /pedidos-api/pedidos`, `pedidos-service` publicó un solo mensaje en `arepas.eventos` con routing key `pedido.creado` (`publish_in: 2` → `publish_out: 4`). El exchange duplicó el evento hacia las dos colas independientes (`cocina.pedidos` con `pedido.*` y `notificaciones.pedidos` con `pedido.creado`), procesándose simultáneamente en `notificaciones-service` (`21:09:00.837Z`) y `cocina-service` (`21:09:00.839Z` → `21:09:03.841Z`).
+- **¿Qué pasaría si ambos leyeran de la misma cola?** Actuarían como *competing consumers* (cola de trabajo con reparto *round-robin*): cada evento se entregaría a uno solo de los servicios, dejando pedidos preparados sin notificar o notificados sin preparación.
+
+### Experimento 2 · Cola de trabajo (2 réplicas de `cocina-service` + 6 pedidos)
+- Escalado `cocina-service` con `az containerapp update --min-replicas 2 --max-replicas 2`:
+  - Réplica 1: `cocina-service--latest-8e58bdb4-b8f4-418b-94ae-110993a672c8` (`Running`)
+  - Réplica 2: `cocina-service--latest-87f81e71-4e1c-4cab-af46-294a690a63de` (`Running`)
+- Verificado en `/api/queues/%2F/cocina.pedidos`: `"consumers": 2`.
+- Al enviar 6 pedidos seguidos por el API Gateway (`a2145859`, `3a2930d5`, `9f006698`, `b80b6bdc`, `4a0be1b2`, `9c260cb8`), RabbitMQ repartió la carga **3 y 3 en paralelo** (tiempo total ~9 s frente a 18 s secuenciales):
+  - **Réplica 1 (`8e58bdb4...`):** procesó `3a2930d5`, `b80b6bdc`, `9c260cb8` (`21:19:26.228Z` → `21:19:35.245Z`).
+  - **Réplica 2 (`87f81e71...`):** procesó `a2145859`, `9f006698`, `4a0be1b2` (`21:19:26.046Z` → `21:19:35.059Z`).
+
+### Experimento 3 · Los mensajes esperan (`auditoria.pedidos` con `pedido.#` + 3 pedidos)
+- Creada la cola durable `auditoria.pedidos` y enlazada a `arepas.eventos` con routing key `pedido.#` (`HTTP/1.1 201 Created`).
+- Tras enviar 3 pedidos por el API Gateway (`da17145c`, `af3bd1d8`, `0159663e`), `/api/queues/%2F/auditoria.pedidos` reportó:
+  - `"consumers": 0`
+  - `"durable": true`
+  - `"messages": 3`, `"messages_ready": 3`, `"messages_persistent": 3`
+- Los eventos quedaron persistidos esperando a un futuro consumidor sin pérdida de información.
+- Bindings activos verificados en `arepas.eventos`: `auditoria.pedidos` (`pedido.#`), `cocina.pedidos` (`pedido.*`) y `notificaciones.pedidos` (`pedido.creado`).
+
+---
 
 ## Preguntas de Análisis
 
-- *Pendiente al finalizar los experimentos.*
+1. **¿Qué pasa con los pedidos si `cocina-service` se cae por 5 minutos?**
+   Los pedidos no se pierden ni falla el registro para el cliente. Como `pedidos-service` publica en RabbitMQ de forma asíncrona, responde `201 Created` de inmediato y `notificaciones-service` sigue avisando con normalidad. Mientras `cocina-service` está caído, los eventos permanecen almacenados de forma durable en la cola `cocina.pedidos`; al recuperarse, `cocina-service` los consume y procesa en orden.
+
+2. **¿Por qué el gateway devuelve `401` sin que el servicio se entere?**
+   Porque Azure API Management actúa como proxy inverso en el borde. Al tener `subscriptionRequired: true`, APIM valida la presencia y validez de la cabecera `Ocp-Apim-Subscription-Key` antes de ejecutar el `<backend><forward-request/>`; si falta la llave, cortocircuita la petición y devuelve `401 Access Denied` sin generar tráfico hacia Container Apps.
+
+3. **¿Dónde validarías el token de un usuario: en el gateway o en cada microservicio?**
+   Conviene un enfoque híbrido (defensa en profundidad): validar firma criptográfica, expiración, emisor y audiencia del JWT de forma centralizada en el **API Gateway** (ej. política `validate-jwt`) para frenar peticiones inválidas en el borde, y delegar en cada **microservicio** la **autorización de dominio** (roles, permisos y propiedad del recurso según los *claims* propagados), revalidando internamente en entornos *Zero Trust*.
+
+4. **¿Qué pasa si el pedido se crea pero el evento no se alcanza a publicar?**
+   Se produce una inconsistencia de escritura dual (*dual-write*): el cliente recibe confirmación (`201 RECIBIDO`) o el pedido queda guardado, pero la cocina nunca recibe el evento para prepararlo. En producción se mitiga con el patrón **Transactional Outbox** (guardar pedido y evento en la misma transacción local + un *relay* que publica en RabbitMQ con reintentos) junto con consumidores idempotentes.
+
+5. **¿Cuándo usarías una cola y cuándo un tópico en Style Radar?**
+   - **Cola (punto a punto / *work queue*):** cuando una tarea pesada debe ser procesada por una única instancia trabajadora repartiendo la carga entre réplicas (ej. procesamiento/clasificación de imágenes de prendas o generación asíncrona de un catálogo).
+   - **Tópico (pub/sub por *Topic Exchange*):** cuando un evento de dominio debe desencadenar reacciones independientes en varios servicios a la vez (ej. `prenda.publicada` o `compra.confirmada` consumido simultáneamente por recomendaciones, analítica de tendencias e inventario).
+
+---
+
+## Limpieza de Recursos en Azure
+
+Para evitar consumo de créditos de Azure for Students una vez tomadas las capturas finales, eliminar todo el grupo de recursos:
+
+```bash
+az group delete --name rg-arepas-danieljose --yes --no-wait
+```

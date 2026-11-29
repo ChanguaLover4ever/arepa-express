@@ -1,0 +1,146 @@
+================================================================================
+TALLER AREPA EXPRESS - EXPERIMENTOS RABBITMQ (FASE DE CIERRE)
+================================================================================
+Fecha: 2026-11-29T21:18:00Z - 2026-11-29T21:21:59Z
+Alias: danieljose
+API Gateway: https://arepas-gw-danieljose.azure-api.net/pedidos-api/pedidos
+RabbitMQ Host: arepas-rabbit-danieljose.mexicocentral.azurecontainer.io
+
+--------------------------------------------------------------------------------
+EXPERIMENTO 1: UNO A MUCHOS (PUB/SUB POR TOPIC EXCHANGE)
+--------------------------------------------------------------------------------
+Datos observados en el Paso 14:
+- Al enviar el pedido `31742603` (`POST /pedidos-api/pedidos`), `pedidos-service` v2
+  publico un unico evento `PedidoCreadoEvent` en el exchange `arepas.eventos`
+  (tipo `topic`) con routing key `pedido.creado`.
+- En RabbitMQ (`api/exchanges/%2F/arepas.eventos`): `publish_in: 2` ->
+  `publish_out: 4` (por cada evento publicado entrante, el exchange enruto 2
+  copias salientes: una hacia `cocina.pedidos` con binding `pedido.*` y otra
+  hacia `notificaciones.pedidos` con binding `pedido.creado`).
+- Ambos consumidores procesaron exactamente el mismo `pedidoId` `31742603` de
+  forma independiente y simultanea (`21:09:00.837Z` en `notificaciones-service`
+  y `21:09:00.839Z` -> `21:09:03.841Z` en `cocina-service`).
+
+Que pasaria si ambos servicios leyeran de la MISMA cola?
+- Se comportarian como "competing consumers" (cola de trabajo): cada mensaje
+  publicado seria entregado a UNO solo de los consumidores (reparto
+  round-robin), por lo que algunos pedidos irian solo a cocina (sin notificar
+  al cliente) y otros irian solo a notificaciones (sin prepararse en cocina).
+- Para logica de negocio distinta (fanout/pub-sub), cada microservicio debe
+  tener su propia cola suscrita al exchange.
+
+--------------------------------------------------------------------------------
+EXPERIMENTO 2: COLA DE TRABAJO (2 REPLICAS EN COCINA-SERVICE + 6 PEDIDOS)
+--------------------------------------------------------------------------------
+1) Escalamiento de cocina-service a 2 replicas:
+Comando:
+  az containerapp update --name cocina-service --resource-group rg-arepas-danieljose --min-replicas 2 --max-replicas 2 -o json
+Resultado:
+  "provisioningState": "Succeeded", "runningStatus": "Running",
+  "scale": { "maxReplicas": 2, "minReplicas": 2 }
+
+2) Lista de replicas:
+Comando:
+  az containerapp replica list --name cocina-service --resource-group rg-arepas-danieljose --query "[].{name:name, runningState:properties.runningState}" -o json
+Salida real:
+[
+  {
+    "name": "cocina-service--latest-8e58bdb4-b8f4-418b-94ae-110993a672c8",
+    "runningState": "Running"
+  },
+  {
+    "name": "cocina-service--latest-87f81e71-4e1c-4cab-af46-294a690a63de",
+    "runningState": "Running"
+  }
+]
+
+3) Verificacion de consumidores en RabbitMQ (cocina.pedidos):
+Comando:
+  curl.exe -s -u arepas:*** http://arepas-rabbit-danieljose.mexicocentral.azurecontainer.io:15672/api/queues/%2F/cocina.pedidos
+Salida real:
+{"consumer_details":[{"arguments":{},"channel_details":{"connection_name":"10.92.0.6:53011 -> 192.168.0.44:5672","name":"10.92.0.6:53011 -> 192.168.0.44:5672 (1)","node":"rabbit@SandboxHost-639315770705118579","number":1,"peer_host":"10.92.0.6","peer_port":53011,"user":"arepas"},"ack_required":true,"active":true,"activity_status":"up","consumer_tag":"amq.ctag-vjD8PcxH3diexpBbsw01hg","consumer_timeout":1800000,"exclusive":false,"prefetch_count":250,"queue":{"name":"cocina.pedidos","vhost":"/"}},{"arguments":{},"channel_details":{"connection_name":"10.92.0.5:60571 -> 192.168.0.44:5672","name":"10.92.0.5:60571 -> 192.168.0.44:5672 (1)","node":"rabbit@SandboxHost-639315770705118579","number":1,"peer_host":"10.92.0.5","peer_port":60571,"user":"arepas"},"ack_required":true,"active":true,"activity_status":"up","consumer_tag":"amq.ctag-wacDVyqGrzsrmIawuy5DQg","consumer_timeout":1800000,"exclusive":false,"prefetch_count":250,"queue":{"name":"cocina.pedidos","vhost":"/"}}],"arguments":{},"auto_delete":false,"consumer_capacity":1.0,"consumer_utilisation":1.0,"consumers":2,"deliveries":[],"durable":true,"effective_policy_definition":{},"exclusive":false,"exclusive_consumer_tag":null,"garbage_collection":{"fullsweep_after":65535,"max_heap_size":0,"min_bin_vheap_size":46422,"min_heap_size":233,"minor_gcs":12},"head_message_timestamp":null,"idle_since":"2026-11-29T21:18:20.301+00:00","incoming":[],"memory":11504,"message_bytes":0,"message_bytes_paged_out":0,"message_bytes_persistent":0,"message_bytes_ram":0,"message_bytes_ready":0,"message_bytes_unacknowledged":0,"message_stats":{"ack":2,"ack_details":{"rate":0.0},"deliver":2,"deliver_details":{"rate":0.0},"deliver_get":2,"deliver_get_details":{"rate":0.0},"deliver_no_ack":0,"deliver_no_ack_details":{"rate":0.0},"get":0,"get_details":{"rate":0.0},"get_empty":0,"get_empty_details":{"rate":0.0},"get_no_ack":0,"get_no_ack_details":{"rate":0.0},"publish":2,"publish_details":{"rate":0.0},"redeliver":0,"redeliver_details":{"rate":0.0}},"messages":0,"messages_details":{"rate":0.0},"messages_paged_out":0,"messages_persistent":0,"messages_ram":0,"messages_ready":0,"messages_ready_details":{"rate":0.0},"messages_ready_ram":0,"messages_unacknowledged":0,"messages_unacknowledged_details":{"rate":0.0},"messages_unacknowledged_ram":0,"name":"cocina.pedidos","node":"rabbit@SandboxHost-639315770705118579","operator_policy":null,"policy":null,"recoverable_slaves":null,"reductions":38615,"reductions_details":{"rate":0.0},"single_active_consumer_tag":null,"state":"running","storage_version":1,"type":"classic","vhost":"/"}
+
+4) Envio de 6 pedidos seguidos por el API Gateway:
+Comando:
+  curl.exe -s -X POST "https://arepas-gw-danieljose.azure-api.net/pedidos-api/pedidos?[1-6]" -H "Ocp-Apim-Subscription-Key: <SUBSCRIPTION_KEY_REDACTED>" -H "Content-Type: application/json; charset=utf-8" --data-binary @C:\Users\dvill\.gemini\antigravity\brain\0d8c4f91-3a58-4703-9918-ab322b7aeb5d\scratch\pedido-e2e.json
+Salida real:
+{"estado":"RECIBIDO","pedidoId":"a2145859"}{"estado":"RECIBIDO","pedidoId":"3a2930d5"}{"estado":"RECIBIDO","pedidoId":"9f006698"}{"estado":"RECIBIDO","pedidoId":"b80b6bdc"}{"estado":"RECIBIDO","pedidoId":"4a0be1b2"}{"estado":"RECIBIDO","pedidoId":"9c260cb8"}
+
+5) Logs de cada replica de cocina-service (reparto 3 y 3 en paralelo):
+- Replica 1 (`cocina-service--latest-8e58bdb4-b8f4-418b-94ae-110993a672c8`):
+  Comando:
+    az containerapp logs show --name cocina-service --resource-group rg-arepas-danieljose --replica cocina-service--latest-8e58bdb4-b8f4-418b-94ae-110993a672c8 --tail 30
+  Lineas de procesamiento reales:
+    {"TimeStamp": "2026-11-29T21:19:26.230529+00:00", "Log": "2026-11-29T21:19:26.228Z  INFO 5 --- [cocina-service] [ntContainer#0-1] e.e.d.a.cocina.listener.CocinaListener   : \ud83d\udd25 Preparando [pollo, choclo] para Andr\u00e9s (pedido 3a2930d5)"}
+    {"TimeStamp": "2026-11-29T21:19:29.234185+00:00", "Log": "2026-11-29T21:19:29.231Z  INFO 5 --- [cocina-service] [ntContainer#0-1] e.e.d.a.cocina.listener.CocinaListener   : \u2705 Pedido 3a2930d5 listo"}
+    {"TimeStamp": "2026-11-29T21:19:29.2422638+00:00", "Log": "2026-11-29T21:19:29.242Z  INFO 5 --- [cocina-service] [ntContainer#0-1] e.e.d.a.cocina.listener.CocinaListener   : \ud83d\udd25 Preparando [pollo, choclo] para Andr\u00e9s (pedido b80b6bdc)"}
+    {"TimeStamp": "2026-11-29T21:19:32.2436073+00:00", "Log": "2026-11-29T21:19:32.242Z  INFO 5 --- [cocina-service] [ntContainer#0-1] e.e.d.a.cocina.listener.CocinaListener   : \u2705 Pedido b80b6bdc listo"}
+    {"TimeStamp": "2026-11-29T21:19:32.2448886+00:00", "Log": "2026-11-29T21:19:32.244Z  INFO 5 --- [cocina-service] [ntContainer#0-1] e.e.d.a.cocina.listener.CocinaListener   : \ud83d\udd25 Preparando [pollo, choclo] para Andr\u00e9s (pedido 9c260cb8)"}
+    {"TimeStamp": "2026-11-29T21:19:35.2462738+00:00", "Log": "2026-11-29T21:19:35.245Z  INFO 5 --- [cocina-service] [ntContainer#0-1] e.e.d.a.cocina.listener.CocinaListener   : \u2705 Pedido 9c260cb8 listo"}
+
+- Replica 2 (`cocina-service--latest-87f81e71-4e1c-4cab-af46-294a690a63de`):
+  Comando:
+    az containerapp logs show --name cocina-service --resource-group rg-arepas-danieljose --replica cocina-service--latest-87f81e71-4e1c-4cab-af46-294a690a63de --tail 30
+  Lineas de procesamiento reales:
+    {"TimeStamp": "2026-11-29T21:19:26.047671+00:00", "Log": "2026-11-29T21:19:26.046Z  INFO 5 --- [cocina-service] [ntContainer#0-1] e.e.d.a.cocina.listener.CocinaListener   : \ud83d\udd25 Preparando [pollo, choclo] para Andr\u00e9s (pedido a2145859)"}
+    {"TimeStamp": "2026-11-29T21:19:29.0498364+00:00", "Log": "2026-11-29T21:19:29.048Z  INFO 5 --- [cocina-service] [ntContainer#0-1] e.e.d.a.cocina.listener.CocinaListener   : \u2705 Pedido a2145859 listo"}
+    {"TimeStamp": "2026-11-29T21:19:29.056936+00:00", "Log": "2026-11-29T21:19:29.056Z  INFO 5 --- [cocina-service] [ntContainer#0-1] e.e.d.a.cocina.listener.CocinaListener   : \ud83d\udd25 Preparando [pollo, choclo] para Andr\u00e9s (pedido 9f006698)"}
+    {"TimeStamp": "2026-11-29T21:19:32.0584941+00:00", "Log": "2026-11-29T21:19:32.057Z  INFO 5 --- [cocina-service] [ntContainer#0-1] e.e.d.a.cocina.listener.CocinaListener   : \u2705 Pedido 9f006698 listo"}
+    {"TimeStamp": "2026-11-29T21:19:32.0592523+00:00", "Log": "2026-11-29T21:19:32.058Z  INFO 5 --- [cocina-service] [ntContainer#0-1] e.e.d.a.cocina.listener.CocinaListener   : \ud83d\udd25 Preparando [pollo, choclo] para Andr\u00e9s (pedido 4a0be1b2)"}
+    {"TimeStamp": "2026-11-29T21:19:35.0602496+00:00", "Log": "2026-11-29T21:19:35.059Z  INFO 5 --- [cocina-service] [ntContainer#0-1] e.e.d.a.cocina.listener.CocinaListener   : \u2705 Pedido 4a0be1b2 listo"}
+
+Conclusion Experimento 2:
+- RabbitMQ repartio los 6 mensajes en round-robin entre las 2 replicas (3 pedidos
+  en Replica 2: `a2145859`, `9f006698`, `4a0be1b2`; y 3 pedidos en Replica 1:
+  `3a2930d5`, `b80b6bdc`, `9c260cb8`), reduciendo el tiempo total de 18s a ~9s.
+
+--------------------------------------------------------------------------------
+EXPERIMENTO 3: LOS MENSAJES ESPERAN (AUDITORIA.PEDIDOS SIN CONSUMIDOR)
+--------------------------------------------------------------------------------
+1) Creacion de la cola durable `auditoria.pedidos`:
+Comando:
+  curl.exe -i -s -u arepas:*** -X PUT http://arepas-rabbit-danieljose.mexicocentral.azurecontainer.io:15672/api/queues/%2F/auditoria.pedidos -H "Content-Type: application/json" --data-binary @C:\Users\dvill\.gemini\antigravity\brain\0d8c4f91-3a58-4703-9918-ab322b7aeb5d\scratch\queue-auditoria.json
+Salida real:
+HTTP/1.1 201 Created
+content-length: 0
+content-security-policy: script-src 'self' 'unsafe-eval' 'unsafe-inline'; object-src 'self'
+date: Sun, 29 Nov 2026 21:20:55 GMT
+server: Cowboy
+vary: accept, accept-encoding, origin
+
+2) Creacion del binding `pedido.#` hacia `auditoria.pedidos`:
+Comando:
+  curl.exe -i -s -u arepas:*** -X POST http://arepas-rabbit-danieljose.mexicocentral.azurecontainer.io:15672/api/bindings/%2F/e/arepas.eventos/q/auditoria.pedidos -H "Content-Type: application/json" --data-binary @C:\Users\dvill\.gemini\antigravity\brain\0d8c4f91-3a58-4703-9918-ab322b7aeb5d\scratch\binding-auditoria.json
+Salida real:
+HTTP/1.1 201 Created
+content-length: 0
+content-security-policy: script-src 'self' 'unsafe-eval' 'unsafe-inline'; object-src 'self'
+date: Sun, 29 Nov 2026 21:21:16 GMT
+location: auditoria.pedidos/pedido.%2523
+server: Cowboy
+vary: accept, accept-encoding, origin
+
+3) Envio de 3 pedidos por el API Gateway:
+Comando:
+  curl.exe -s -X POST "https://arepas-gw-danieljose.azure-api.net/pedidos-api/pedidos?[1-3]" -H "Ocp-Apim-Subscription-Key: <SUBSCRIPTION_KEY_REDACTED>" -H "Content-Type: application/json; charset=utf-8" --data-binary @C:\Users\dvill\.gemini\antigravity\brain\0d8c4f91-3a58-4703-9918-ab322b7aeb5d\scratch\pedido-e2e.json
+Salida real:
+{"estado":"RECIBIDO","pedidoId":"da17145c"}{"estado":"RECIBIDO","pedidoId":"af3bd1d8"}{"estado":"RECIBIDO","pedidoId":"0159663e"}
+
+4) Estado de la cola `auditoria.pedidos` (sin consumidores, mensajes retenidos):
+Comando:
+  curl.exe -s -u arepas:*** http://arepas-rabbit-danieljose.mexicocentral.azurecontainer.io:15672/api/queues/%2F/auditoria.pedidos
+Salida real:
+{"consumer_details":[],"arguments":{},"auto_delete":false,"consumer_capacity":0,"consumer_utilisation":0,"consumers":0,"deliveries":[],"durable":true,"effective_policy_definition":{},"exclusive":false,"exclusive_consumer_tag":null,"garbage_collection":{"fullsweep_after":65535,"max_heap_size":0,"min_bin_vheap_size":46422,"min_heap_size":233,"minor_gcs":4},"head_message_timestamp":null,"idle_since":"2026-11-29T21:21:40.897+00:00","incoming":[],"memory":13648,"message_bytes":333,"message_bytes_paged_out":0,"message_bytes_persistent":333,"message_bytes_ram":111,"message_bytes_ready":333,"message_bytes_unacknowledged":0,"message_stats":{"publish":3,"publish_details":{"rate":0.0}},"messages":3,"messages_details":{"rate":0.6},"messages_paged_out":0,"messages_persistent":3,"messages_ram":1,"messages_ready":3,"messages_ready_details":{"rate":0.6},"messages_ready_ram":1,"messages_unacknowledged":0,"messages_unacknowledged_details":{"rate":0.0},"messages_unacknowledged_ram":0,"name":"auditoria.pedidos","node":"rabbit@SandboxHost-639315770705118579","operator_policy":null,"policy":null,"recoverable_slaves":null,"reductions":22095,"reductions_details":{"rate":1941.6},"single_active_consumer_tag":null,"state":"running","storage_version":1,"type":"classic","vhost":"/"}
+
+5) Bindings actuales del exchange `arepas.eventos`:
+Comando:
+  curl.exe -s -u arepas:*** http://arepas-rabbit-danieljose.mexicocentral.azurecontainer.io:15672/api/exchanges/%2F/arepas.eventos/bindings/source
+Salida real:
+[{"source":"arepas.eventos","vhost":"/","destination":"auditoria.pedidos","destination_type":"queue","routing_key":"pedido.#","arguments":{},"properties_key":"pedido.%23"},{"source":"arepas.eventos","vhost":"/","destination":"cocina.pedidos","destination_type":"queue","routing_key":"pedido.*","arguments":{},"properties_key":"pedido.%2A"},{"source":"arepas.eventos","vhost":"/","destination":"notificaciones.pedidos","destination_type":"queue","routing_key":"pedido.creado","arguments":{},"properties_key":"pedido.creado"}]
+
+Conclusion Experimento 3:
+- Aunque no existe ningun servicio escuchando en `auditoria.pedidos`
+  (`consumers: 0`), RabbitMQ almacena de forma durable los 3 eventos
+  (`messages_ready: 3`, `messages_persistent: 3`) esperando a que un futuro
+  consumidor de auditoria se conecte y los procese sin perdida de datos.
+================================================================================
