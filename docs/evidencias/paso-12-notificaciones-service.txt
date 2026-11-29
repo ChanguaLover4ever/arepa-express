@@ -1,0 +1,85 @@
+================================================================================
+TALLER AREPA EXPRESS - PASO 12: NOTIFICACIONES-SERVICE TAMBIEN ESCUCHA
+================================================================================
+Fecha: 2026-11-29T20:35:51Z
+Servicio: notificaciones-service
+Ruta: C:\Users\dvill\Documents\arepa-express\notificaciones-service
+
+--------------------------------------------------------------------------------
+1. ARCHIVOS DEL SERVICIO NOTIFICACIONES-SERVICE
+--------------------------------------------------------------------------------
+- pom.xml (Spring Boot 3.5.16, Java 21 / release 21, starter-web + starter-amqp):
+  C:\Users\dvill\Documents\arepa-express\notificaciones-service\pom.xml
+- Configuracion RabbitMQ:
+  C:\Users\dvill\Documents\arepa-express\notificaciones-service\src\main\resources\application.properties
+- Aplicacion principal (@SpringBootApplication):
+  C:\Users\dvill\Documents\arepa-express\notificaciones-service\src\main\java\edu\eci\dosw\arepas\notificaciones\NotificacionesServiceApplication.java
+- Modelo de evento:
+  C:\Users\dvill\Documents\arepa-express\notificaciones-service\src\main\java\edu\eci\dosw\arepas\notificaciones\model\PedidoCreadoEvent.java
+- Configuracion AMQP (TopicExchange, Queue durable y Binding):
+  C:\Users\dvill\Documents\arepa-express\notificaciones-service\src\main\java\edu\eci\dosw\arepas\notificaciones\config\RabbitConfig.java
+- Listener consumidor (@RabbitListener):
+  C:\Users\dvill\Documents\arepa-express\notificaciones-service\src\main\java\edu\eci\dosw\arepas\notificaciones\listener\NotificacionesListener.java
+- Dockerfile (eclipse-temurin:21-jre):
+  C:\Users\dvill\Documents\arepa-express\notificaciones-service\Dockerfile
+- .dockerignore:
+  C:\Users\dvill\Documents\arepa-express\notificaciones-service\.dockerignore
+
+--------------------------------------------------------------------------------
+2. CONFIGURACION DE COLA, BINDING Y CONSUMIDOR
+--------------------------------------------------------------------------------
+- Exchange: `arepas.eventos` (TopicExchange)
+- Cola: `notificaciones.pedidos` (`durable = true`)
+- Binding: `notificaciones.pedidos` -> `arepas.eventos` con routing key `pedido.creado`
+- Conversor JSON: `Jackson2JsonMessageConverter` con `setAlwaysConvertToInferredType(true)`
+  para deserializar usando el tipo del parametro del listener (`PedidoCreadoEvent`).
+- Consumidor: `NotificacionesListener.avisar(PedidoCreadoEvent pedido)` escuchando en
+  `@RabbitListener(queues = "notificaciones.pedidos")` para notificar al cliente
+  cuando su pedido es recibido (patron fanout/pub-sub por topics junto con `cocina.pedidos`).
+
+--------------------------------------------------------------------------------
+3. COMPILACION Y EMPAQUETADO CON MAVEN
+--------------------------------------------------------------------------------
+Comando ejecutado:
+  mvn -f C:\Users\dvill\Documents\arepa-express\notificaciones-service\pom.xml clean package -DskipTests
+
+Salida real:
+[INFO] Scanning for projects...
+[INFO]
+[INFO] -------------< edu.eci.dosw.arepas:notificaciones-service >-------------
+[INFO] Building notificaciones-service 0.0.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO]
+[INFO] --- clean:3.4.1:clean (default-clean) @ notificaciones-service ---
+[INFO]
+[INFO] --- resources:3.3.1:resources (default-resources) @ notificaciones-service ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] Copying 0 resource from src\main\resources to target\classes
+[INFO]
+[INFO] --- compiler:3.14.1:compile (default-compile) @ notificaciones-service ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 4 source files with javac [debug parameters release 21] to target\classes
+[INFO]
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ notificaciones-service ---
+[INFO] skip non existing resourceDirectory C:\Users\dvill\Documents\arepa-express\notificaciones-service\src\test\resources
+[INFO]
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ notificaciones-service ---
+[INFO] No sources to compile
+[INFO]
+[INFO] --- surefire:3.5.6:test (default-test) @ notificaciones-service ---
+[INFO] Tests are skipped.
+[INFO]
+[INFO] --- jar:3.4.2:jar (default-jar) @ notificaciones-service ---
+[INFO] Building jar: C:\Users\dvill\Documents\arepa-express\notificaciones-service\target\notificaciones-service-0.0.1-SNAPSHOT.jar
+[INFO]
+[INFO] --- spring-boot:3.5.16:repackage (repackage) @ notificaciones-service ---
+[INFO] Replacing main artifact C:\Users\dvill\Documents\arepa-express\notificaciones-service\target\notificaciones-service-0.0.1-SNAPSHOT.jar with repackaged archive, adding nested dependencies in BOOT-INF/.
+[INFO] The original artifact has been renamed to C:\Users\dvill\Documents\arepa-express\notificaciones-service\target\notificaciones-service-0.0.1-SNAPSHOT.jar.original
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  8.491 s
+[INFO] Finished at: 2026-11-29T15:35:51-05:00
+[INFO] ------------------------------------------------------------------------
+================================================================================

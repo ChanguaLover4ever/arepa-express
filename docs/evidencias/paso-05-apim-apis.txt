@@ -1,0 +1,144 @@
+Comandos ejecutados:
+
+1. az apim api create --resource-group rg-arepas-danieljose --service-name arepas-gw-danieljose --api-id menu-api --path menu-api --display-name "Menu API" --service-url https://menu-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io --protocols https --subscription-required true -o json
+Salida:
+{
+  "apiRevision": "1",
+  "apiRevisionDescription": null,
+  "apiType": null,
+  "apiVersion": null,
+  "apiVersionDescription": null,
+  "apiVersionSet": null,
+  "apiVersionSetId": null,
+  "authenticationSettings": {
+    "oAuth2": null,
+    "oAuth2AuthenticationSettings": [],
+    "openid": null,
+    "openidAuthenticationSettings": []
+  },
+  "contact": null,
+  "description": null,
+  "displayName": "Menu API",
+  "id": "/subscriptions/8de8a954-9f53-4df1-a417-74784c78ab46/resourceGroups/rg-arepas-danieljose/providers/Microsoft.ApiManagement/service/arepas-gw-danieljose/apis/menu-api",
+  "isCurrent": true,
+  "isOnline": null,
+  "license": null,
+  "name": "menu-api",
+  "path": "menu-api",
+  "protocols": [
+    "https"
+  ],
+  "resourceGroup": "rg-arepas-danieljose",
+  "serviceUrl": "https://menu-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io",
+  "sourceApiId": null,
+  "subscriptionKeyParameterNames": {
+    "bearer": null,
+    "header": "Ocp-Apim-Subscription-Key",
+    "query": "subscription-key"
+  },
+  "subscriptionRequired": true,
+  "termsOfServiceUrl": null,
+  "type": "Microsoft.ApiManagement/service/apis"
+}
+
+2. az apim api operation create --resource-group rg-arepas-danieljose --service-name arepas-gw-danieljose --api-id menu-api --url-template "/menu" --method GET --display-name "Ver menú" -o json
+Salida:
+{
+  "description": null,
+  "displayName": "Ver menú",
+  "id": "/subscriptions/8de8a954-9f53-4df1-a417-74784c78ab46/resourceGroups/rg-arepas-danieljose/providers/Microsoft.ApiManagement/service/arepas-gw-danieljose/apis/menu-api/operations/300dd8c9955b4689bd5eac222fd57d1a",
+  "method": "GET",
+  "name": "300dd8c9955b4689bd5eac222fd57d1a",
+  "policies": null,
+  "request": {
+    "description": null,
+    "headers": [],
+    "queryParameters": [],
+    "representations": []
+  },
+  "resourceGroup": "rg-arepas-danieljose",
+  "responses": [],
+  "templateParameters": [],
+  "type": "Microsoft.ApiManagement/service/apis/operations",
+  "urlTemplate": "/menu"
+}
+
+3. az apim api create --resource-group rg-arepas-danieljose --service-name arepas-gw-danieljose --api-id pedidos-api --path pedidos-api --display-name "Pedidos API" --service-url https://pedidos-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io --protocols https --subscription-required true -o json
+Salida:
+{
+  "apiRevision": "1",
+  "apiRevisionDescription": null,
+  "apiType": null,
+  "apiVersion": null,
+  "apiVersionDescription": null,
+  "apiVersionSet": null,
+  "apiVersionSetId": null,
+  "authenticationSettings": {
+    "oAuth2": null,
+    "oAuth2AuthenticationSettings": [],
+    "openid": null,
+    "openidAuthenticationSettings": []
+  },
+  "contact": null,
+  "description": null,
+  "displayName": "Pedidos API",
+  "id": "/subscriptions/8de8a954-9f53-4df1-a417-74784c78ab46/resourceGroups/rg-arepas-danieljose/providers/Microsoft.ApiManagement/service/arepas-gw-danieljose/apis/pedidos-api",
+  "isCurrent": true,
+  "isOnline": null,
+  "license": null,
+  "name": "pedidos-api",
+  "path": "pedidos-api",
+  "protocols": [
+    "https"
+  ],
+  "resourceGroup": "rg-arepas-danieljose",
+  "serviceUrl": "https://pedidos-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io",
+  "sourceApiId": null,
+  "subscriptionKeyParameterNames": {
+    "bearer": null,
+    "header": "Ocp-Apim-Subscription-Key",
+    "query": "subscription-key"
+  },
+  "subscriptionRequired": true,
+  "termsOfServiceUrl": null,
+  "type": "Microsoft.ApiManagement/service/apis"
+}
+
+4. az apim api operation create --resource-group rg-arepas-danieljose --service-name arepas-gw-danieljose --api-id pedidos-api --url-template "/pedidos" --method POST --display-name "Crear pedido" -o json
+Salida:
+{
+  "description": null,
+  "displayName": "Crear pedido",
+  "id": "/subscriptions/8de8a954-9f53-4df1-a417-74784c78ab46/resourceGroups/rg-arepas-danieljose/providers/Microsoft.ApiManagement/service/arepas-gw-danieljose/apis/pedidos-api/operations/1ecb74cbed8f4872988b74cdab51e6af",
+  "method": "POST",
+  "name": "1ecb74cbed8f4872988b74cdab51e6af",
+  "policies": null,
+  "request": {
+    "description": null,
+    "headers": [],
+    "queryParameters": [],
+    "representations": []
+  },
+  "resourceGroup": "rg-arepas-danieljose",
+  "responses": [],
+  "templateParameters": [],
+  "type": "Microsoft.ApiManagement/service/apis/operations",
+  "urlTemplate": "/pedidos"
+}
+
+5. az apim api list --resource-group rg-arepas-danieljose --service-name arepas-gw-danieljose --query "[].{name:name, path:path, serviceUrl:serviceUrl, subscriptionRequired:subscriptionRequired}" -o json
+Salida:
+[
+  {
+    "name": "menu-api",
+    "path": "menu-api",
+    "serviceUrl": "https://menu-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io",
+    "subscriptionRequired": true
+  },
+  {
+    "name": "pedidos-api",
+    "path": "pedidos-api",
+    "serviceUrl": "https://pedidos-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io",
+    "subscriptionRequired": true
+  }
+]

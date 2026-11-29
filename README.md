@@ -112,7 +112,11 @@ Date: Sun, 29 Nov 2026 19:44:35 GMT
 ```
 
 ### Paso 5 · Publicación de APIs en el Gateway
-- Estado: *Pendiente*
+- **Estado:** Completado
+- Publicadas las dos APIs y sus operaciones en `arepas-gw-danieljose` con llave de suscripción obligatoria (`subscriptionRequired: true`, header `Ocp-Apim-Subscription-Key`):
+  - `menu-api` (`/menu-api` -> `https://menu-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io`), operación `GET /menu`.
+  - `pedidos-api` (`/pedidos-api` -> `https://pedidos-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io`), operación `POST /pedidos`.
+- Evidencia completa: [paso-05-apim-apis.txt](./docs/evidencias/paso-05-apim-apis.txt)
 
 ### Paso 6 · Pruebas del Gateway (401 sin llave / 200 con llave)
 - Estado: *Pendiente*
@@ -175,7 +179,15 @@ Date: Sun, 29 Nov 2026 19:44:35 GMT
 - Evidencia completa: [paso-11-cocina-service.txt](./docs/evidencias/paso-11-cocina-service.txt)
 
 ### Paso 12 · `notificaciones-service` consume de `notificaciones.pedidos`
-- Estado: *Pendiente*
+- **Estado:** Completado
+- Proyecto Spring Boot `3.5.16` (Java 21) creado en [`notificaciones-service/`](./notificaciones-service/) con `spring-boot-starter-web` y `spring-boot-starter-amqp`:
+  - Exchange `TopicExchange("arepas.eventos")`
+  - Cola durable `notificaciones.pedidos` (`durable = true`)
+  - Binding `pedido.creado` sobre `arepas.eventos`
+  - `Jackson2JsonMessageConverter` (`setAlwaysConvertToInferredType(true)`)
+  - Consumidor `NotificacionesListener` con `@RabbitListener(queues = "notificaciones.pedidos")`
+- Compilación `mvn clean package -DskipTests`: `BUILD SUCCESS`.
+- Evidencia completa: [paso-12-notificaciones-service.txt](./docs/evidencias/paso-12-notificaciones-service.txt)
 
 ### Paso 13 · Despliegue y conexión con el broker
 - Estado: *Pendiente*
