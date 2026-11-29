@@ -1,0 +1,84 @@
+================================================================================
+TALLER AREPA EXPRESS - PASO 11: COCINA-SERVICE CONSUME DE SU COLA
+================================================================================
+Fecha: 2026-11-29T20:25:34Z
+Servicio: cocina-service
+Ruta: C:\Users\dvill\Documents\arepa-express\cocina-service
+
+--------------------------------------------------------------------------------
+1. ARCHIVOS DEL SERVICIO COCINA-SERVICE
+--------------------------------------------------------------------------------
+- pom.xml (Spring Boot 3.5.16, Java 21 / release 21, starter-web + starter-amqp):
+  C:\Users\dvill\Documents\arepa-express\cocina-service\pom.xml
+- Configuracion RabbitMQ:
+  C:\Users\dvill\Documents\arepa-express\cocina-service\src\main\resources\application.properties
+- Aplicacion principal (@SpringBootApplication):
+  C:\Users\dvill\Documents\arepa-express\cocina-service\src\main\java\edu\eci\dosw\arepas\cocina\CocinaServiceApplication.java
+- Modelo de evento:
+  C:\Users\dvill\Documents\arepa-express\cocina-service\src\main\java\edu\eci\dosw\arepas\cocina\model\PedidoCreadoEvent.java
+- Configuracion AMQP (TopicExchange, Queue durable y Binding):
+  C:\Users\dvill\Documents\arepa-express\cocina-service\src\main\java\edu\eci\dosw\arepas\cocina\config\RabbitConfig.java
+- Listener consumidor (@RabbitListener):
+  C:\Users\dvill\Documents\arepa-express\cocina-service\src\main\java\edu\eci\dosw\arepas\cocina\listener\CocinaListener.java
+- Dockerfile (eclipse-temurin:21-jre):
+  C:\Users\dvill\Documents\arepa-express\cocina-service\Dockerfile
+- .dockerignore:
+  C:\Users\dvill\Documents\arepa-express\cocina-service\.dockerignore
+
+--------------------------------------------------------------------------------
+2. CONFIGURACION DE COLA, BINDING Y CONSUMIDOR
+--------------------------------------------------------------------------------
+- Exchange: `arepas.eventos` (TopicExchange)
+- Cola: `cocina.pedidos` (`durable = true`)
+- Binding: `cocina.pedidos` -> `arepas.eventos` con routing key `pedido.*`
+- Conversor JSON: `Jackson2JsonMessageConverter` con `setAlwaysConvertToInferredType(true)`
+  para deserializar usando el tipo del parametro del listener (`PedidoCreadoEvent`).
+- Consumidor: `CocinaListener.preparar(PedidoCreadoEvent pedido)` escuchando en
+  `@RabbitListener(queues = "cocina.pedidos")`, simulando preparacion (3000 ms).
+
+--------------------------------------------------------------------------------
+3. COMPILACION Y EMPAQUETADO CON MAVEN
+--------------------------------------------------------------------------------
+Comando ejecutado:
+  mvn -f C:\Users\dvill\Documents\arepa-express\cocina-service\pom.xml clean package -DskipTests
+
+Salida real:
+[INFO] Scanning for projects...
+[INFO]
+[INFO] -----------------< edu.eci.dosw.arepas:cocina-service >-----------------
+[INFO] Building cocina-service 0.0.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO]
+[INFO] --- clean:3.4.1:clean (default-clean) @ cocina-service ---
+[INFO]
+[INFO] --- resources:3.3.1:resources (default-resources) @ cocina-service ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] Copying 0 resource from src\main\resources to target\classes
+[INFO]
+[INFO] --- compiler:3.14.1:compile (default-compile) @ cocina-service ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 4 source files with javac [debug parameters release 21] to target\classes
+[INFO]
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ cocina-service ---
+[INFO] skip non existing resourceDirectory C:\Users\dvill\Documents\arepa-express\cocina-service\src\test\resources
+[INFO]
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ cocina-service ---
+[INFO] No sources to compile
+[INFO]
+[INFO] --- surefire:3.5.6:test (default-test) @ cocina-service ---
+[INFO] Tests are skipped.
+[INFO]
+[INFO] --- jar:3.4.2:jar (default-jar) @ cocina-service ---
+[INFO] Building jar: C:\Users\dvill\Documents\arepa-express\cocina-service\target\cocina-service-0.0.1-SNAPSHOT.jar
+[INFO]
+[INFO] --- spring-boot:3.5.16:repackage (repackage) @ cocina-service ---
+[INFO] Replacing main artifact C:\Users\dvill\Documents\arepa-express\cocina-service\target\cocina-service-0.0.1-SNAPSHOT.jar with repackaged archive, adding nested dependencies in BOOT-INF/.
+[INFO] The original artifact has been renamed to C:\Users\dvill\Documents\arepa-express\cocina-service\target\cocina-service-0.0.1-SNAPSHOT.jar.original
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  9.802 s
+[INFO] Finished at: 2026-11-29T15:25:34-05:00
+[INFO] ------------------------------------------------------------------------
+================================================================================

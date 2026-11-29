@@ -96,7 +96,20 @@ Date: Sun, 29 Nov 2026 19:44:35 GMT
   - `POST https://pedidos-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io/pedidos` -> `HTTP/1.1 201 Created` (`{"estado":"RECIBIDO","pedidoId":"98af0ad0"}`)
 
 ### Paso 4 · Creación del API Gateway (Azure API Management)
-- Estado: *Pendiente*
+- **Estado:** Completado
+- Instancia de Azure API Management `arepas-gw-danieljose` creada en `rg-arepas-danieljose` (`Mexico Central`) con SKU **`Consumption`**.
+- Gateway URL: `https://arepas-gw-danieljose.azure-api.net` (`provisioningState: Succeeded`).
+- Evidencia completa: [paso-04-apim-gateway.txt](./docs/evidencias/paso-04-apim-gateway.txt)
+
+```json
+{
+  "gatewayUrl": "https://arepas-gw-danieljose.azure-api.net",
+  "location": "Mexico Central",
+  "name": "arepas-gw-danieljose",
+  "provisioningState": "Succeeded",
+  "sku": "Consumption"
+}
+```
 
 ### Paso 5 · Publicación de APIs en el Gateway
 - Estado: *Pendiente*
@@ -151,7 +164,15 @@ Date: Sun, 29 Nov 2026 19:44:35 GMT
 - Evidencia completa: [paso-10-pedidos-eventos.txt](./docs/evidencias/paso-10-pedidos-eventos.txt)
 
 ### Paso 11 · `cocina-service` consume de `cocina.pedidos`
-- Estado: *Pendiente*
+- **Estado:** Completado
+- Proyecto Spring Boot `3.5.16` (Java 21) creado en [`cocina-service/`](./cocina-service/) con `spring-boot-starter-web` y `spring-boot-starter-amqp`:
+  - Exchange `TopicExchange("arepas.eventos")`
+  - Cola durable `cocina.pedidos` (`durable = true`)
+  - Binding `pedido.*` sobre `arepas.eventos`
+  - `Jackson2JsonMessageConverter` (`setAlwaysConvertToInferredType(true)`)
+  - Consumidor `CocinaListener` con `@RabbitListener(queues = "cocina.pedidos")`
+- Compilación `mvn clean package -DskipTests`: `BUILD SUCCESS`.
+- Evidencia completa: [paso-11-cocina-service.txt](./docs/evidencias/paso-11-cocina-service.txt)
 
 ### Paso 12 · `notificaciones-service` consume de `notificaciones.pedidos`
 - Estado: *Pendiente*

@@ -1,0 +1,91 @@
+Comandos ejecutados:
+1. az apim create --name arepas-gw-danieljose --resource-group rg-arepas-danieljose --location mexicocentral --publisher-name "Arepa Express" --publisher-email daniel.villamizar-c@mail.escuelaing.edu.co --sku-name Consumption -o json
+
+2. az apim show --name arepas-gw-danieljose --resource-group rg-arepas-danieljose --query "{name:name, location:location, sku:sku.name, provisioningState:provisioningState, gatewayUrl:gatewayUrl}" -o json
+
+Salida JSON completa (az apim show):
+{
+  "gatewayUrl": "https://arepas-gw-danieljose.azure-api.net",
+  "location": "Mexico Central",
+  "name": "arepas-gw-danieljose",
+  "provisioningState": "Succeeded",
+  "sku": "Consumption"
+}
+
+Salida JSON completa (az apim create):
+{
+  "additionalLocations": null,
+  "apiVersionConstraint": {
+    "minApiVersion": null
+  },
+  "certificates": null,
+  "createdAtUtc": "2026-11-29T20:22:30.653055+00:00",
+  "customProperties": {
+    "Microsoft.WindowsAzure.ApiManagement.Gateway.Protocols.Server.Http2": "False",
+    "Microsoft.WindowsAzure.ApiManagement.Gateway.Security.Backend.Protocols.Ssl30": "False",
+    "Microsoft.WindowsAzure.ApiManagement.Gateway.Security.Backend.Protocols.Tls10": "False",
+    "Microsoft.WindowsAzure.ApiManagement.Gateway.Security.Backend.Protocols.Tls11": "False",
+    "Microsoft.WindowsAzure.ApiManagement.Gateway.Security.Protocols.Tls10": "False",
+    "Microsoft.WindowsAzure.ApiManagement.Gateway.Security.Protocols.Tls11": "False"
+  },
+  "developerPortalUrl": null,
+  "disableGateway": false,
+  "enableClientCertificate": null,
+  "etag": "AAAAAAJvVko=",
+  "gatewayRegionalUrl": null,
+  "gatewayUrl": "https://arepas-gw-danieljose.azure-api.net",
+  "hostnameConfigurations": [
+    {
+      "certificate": null,
+      "certificatePassword": null,
+      "certificateSource": "BuiltIn",
+      "certificateStatus": null,
+      "defaultSslBinding": true,
+      "encodedCertificate": null,
+      "hostName": "arepas-gw-danieljose.azure-api.net",
+      "identityClientId": null,
+      "keyVaultId": null,
+      "negotiateClientCertificate": false,
+      "type": "Proxy"
+    }
+  ],
+  "id": "/subscriptions/8de8a954-9f53-4df1-a417-74784c78ab46/resourceGroups/rg-arepas-danieljose/providers/Microsoft.ApiManagement/service/arepas-gw-danieljose",
+  "identity": null,
+  "location": "Mexico Central",
+  "managementApiUrl": null,
+  "name": "arepas-gw-danieljose",
+  "natGatewayState": "Disabled",
+  "notificationSenderEmail": "daniel.villamizar-c@mail.escuelaing.edu.co",
+  "outboundPublicIpAddresses": null,
+  "platformVersion": "mtv1",
+  "portalUrl": null,
+  "privateEndpointConnections": null,
+  "privateIpAddresses": null,
+  "provisioningState": "Succeeded",
+  "publicIpAddressId": null,
+  "publicIpAddresses": null,
+  "publicNetworkAccess": "Enabled",
+  "publisherEmail": "daniel.villamizar-c@mail.escuelaing.edu.co",
+  "publisherName": "Arepa Express",
+  "resourceGroup": "rg-arepas-danieljose",
+  "restore": null,
+  "scmUrl": null,
+  "sku": {
+    "capacity": 0,
+    "name": "Consumption"
+  },
+  "systemData": {
+    "createdAt": "2026-11-29T20:22:30.540126+00:00",
+    "createdBy": "daniel.villamizar-c@mail.escuelaing.edu.co",
+    "createdByType": "User",
+    "lastModifiedAt": "2026-11-29T20:22:30.540126+00:00",
+    "lastModifiedBy": "daniel.villamizar-c@mail.escuelaing.edu.co",
+    "lastModifiedByType": "User"
+  },
+  "tags": {},
+  "targetProvisioningState": "",
+  "type": "Microsoft.ApiManagement/service",
+  "virtualNetworkConfiguration": null,
+  "virtualNetworkType": "None",
+  "zones": null
+}
