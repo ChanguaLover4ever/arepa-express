@@ -86,7 +86,14 @@ Date: Sun, 29 Nov 2026 19:44:35 GMT
 ```
 
 ### Paso 3 · Despliegue en Azure Container Apps
-- Estado: *Pendiente*
+- **Estado:** Completado
+- Ambiente `arepas-env` y registro `ca6889f753aaacr.azurecr.io` creados en `rg-arepas-danieljose` (`mexicocentral`).
+- Servicios desplegados y en ejecución (`provisioningState: Succeeded`, `runningStatus: Running`):
+  - `MENU_URL`: `https://menu-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io`
+  - `PEDIDOS_URL`: `https://pedidos-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io`
+- Verificación HTTP directa ([paso-03-containerapps-deploy.txt](./docs/evidencias/paso-03-containerapps-deploy.txt)):
+  - `GET https://menu-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io/menu` -> `HTTP/1.1 200 OK`
+  - `POST https://pedidos-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io/pedidos` -> `HTTP/1.1 201 Created` (`{"estado":"RECIBIDO","pedidoId":"98af0ad0"}`)
 
 ### Paso 4 · Creación del API Gateway (Azure API Management)
 - Estado: *Pendiente*
@@ -133,7 +140,15 @@ Date: Sun, 29 Nov 2026 19:44:35 GMT
 - Evidencia completa: [paso-09-rabbitmq-panel.txt](./docs/evidencias/paso-09-rabbitmq-panel.txt)
 
 ### Paso 10 · `pedidos-service` publica evento `pedido.creado`
-- Estado: *Pendiente*
+- **Estado:** Completado
+- Actualizado [`pedidos-service/`](./pedidos-service/) a versión 2 hexagonal con `spring-boot-starter-amqp`:
+  - Evento de dominio: `domain/model/PedidoCreadoEvent.java`
+  - Puerto de salida: `domain/port/out/PedidoEventPublisher.java`
+  - Configuración AMQP: `infrastructure/config/RabbitConfig.java` (`TopicExchange("arepas.eventos")` + `Jackson2JsonMessageConverter`)
+  - Adaptador de salida: `infrastructure/adapter/out/messaging/RabbitPedidoEventPublisherImpl.java` (routing key `pedido.creado`)
+  - Caso de uso v2: `application/usecase/CrearPedidoUseCaseImpl.java`
+- Compilación `mvn clean package -DskipTests`: `BUILD SUCCESS`.
+- Evidencia completa: [paso-10-pedidos-eventos.txt](./docs/evidencias/paso-10-pedidos-eventos.txt)
 
 ### Paso 11 · `cocina-service` consume de `cocina.pedidos`
 - Estado: *Pendiente*

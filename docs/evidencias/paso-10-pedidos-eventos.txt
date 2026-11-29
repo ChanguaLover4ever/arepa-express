@@ -1,0 +1,77 @@
+================================================================================
+TALLER AREPA EXPRESS - PASO 10: PEDIDOS-SERVICE PUBLICA EL EVENTO (V2 HEXAGONAL)
+================================================================================
+Fecha: 2026-11-29T20:02:03Z
+Servicio: pedidos-service
+Ruta: C:\Users\dvill\Documents\arepa-express\pedidos-service
+
+--------------------------------------------------------------------------------
+1. ARCHIVOS ACTUALIZADOS Y CREADOS (ARQUITECTURA HEXAGONAL)
+--------------------------------------------------------------------------------
+- pom.xml (actualizado con spring-boot-starter-amqp; Java 21 / release 21):
+  C:\Users\dvill\Documents\arepa-express\pedidos-service\pom.xml
+- Configuracion RabbitMQ:
+  C:\Users\dvill\Documents\arepa-express\pedidos-service\src\main\resources\application.properties
+- Modelo de evento de dominio:
+  C:\Users\dvill\Documents\arepa-express\pedidos-service\src\main\java\edu\eci\dosw\arepas\pedidos\domain\model\PedidoCreadoEvent.java
+- Puerto de salida (Outbound Port):
+  C:\Users\dvill\Documents\arepa-express\pedidos-service\src\main\java\edu\eci\dosw\arepas\pedidos\domain\port\out\PedidoEventPublisher.java
+- Configuracion AMQP (TopicExchange `arepas.eventos` + Jackson2JsonMessageConverter):
+  C:\Users\dvill\Documents\arepa-express\pedidos-service\src\main\java\edu\eci\dosw\arepas\pedidos\infrastructure\config\RabbitConfig.java
+- Adaptador de salida RabbitMQ (Outbound Adapter):
+  C:\Users\dvill\Documents\arepa-express\pedidos-service\src\main\java\edu\eci\dosw\arepas\pedidos\infrastructure\adapter\out\messaging\RabbitPedidoEventPublisherImpl.java
+- Caso de uso v2 (inyecta PedidoEventPublisher y publica PedidoCreadoEvent):
+  C:\Users\dvill\Documents\arepa-express\pedidos-service\src\main\java\edu\eci\dosw\arepas\pedidos\application\usecase\CrearPedidoUseCaseImpl.java
+
+Resumen de flujo hexagonal:
+  PedidoController -> CrearPedidoUseCase (in port) -> CrearPedidoUseCaseImpl
+    -> PedidoEventPublisher (out port) -> RabbitPedidoEventPublisherImpl (out adapter)
+    -> RabbitTemplate.convertAndSend("arepas.eventos", "pedido.creado", evento)
+
+--------------------------------------------------------------------------------
+2. COMPILACION Y EMPAQUETADO CON MAVEN
+--------------------------------------------------------------------------------
+Comando ejecutado:
+  mvn -f C:\Users\dvill\Documents\arepa-express\pedidos-service\pom.xml clean package -DskipTests
+
+Salida relevante de Maven:
+[INFO] Scanning for projects...
+[INFO]
+[INFO] ----------------< edu.eci.dosw.arepas:pedidos-service >-----------------
+[INFO] Building pedidos-service 0.0.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO]
+[INFO] --- clean:3.4.1:clean (default-clean) @ pedidos-service ---
+[INFO] Deleting C:\Users\dvill\Documents\arepa-express\pedidos-service\target
+[INFO]
+[INFO] --- resources:3.3.1:resources (default-resources) @ pedidos-service ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] Copying 0 resource from src\main\resources to target\classes
+[INFO]
+[INFO] --- compiler:3.14.1:compile (default-compile) @ pedidos-service ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 9 source files with javac [debug parameters release 21] to target\classes
+[INFO]
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ pedidos-service ---
+[INFO] skip non existing resourceDirectory C:\Users\dvill\Documents\arepa-express\pedidos-service\src\test\resources
+[INFO]
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ pedidos-service ---
+[INFO] No sources to compile
+[INFO]
+[INFO] --- surefire:3.5.6:test (default-test) @ pedidos-service ---
+[INFO] Tests are skipped.
+[INFO]
+[INFO] --- jar:3.4.2:jar (default-jar) @ pedidos-service ---
+[INFO] Building jar: C:\Users\dvill\Documents\arepa-express\pedidos-service\target\pedidos-service-0.0.1-SNAPSHOT.jar
+[INFO]
+[INFO] --- spring-boot:3.5.16:repackage (repackage) @ pedidos-service ---
+[INFO] Replacing main artifact C:\Users\dvill\Documents\arepa-express\pedidos-service\target\pedidos-service-0.0.1-SNAPSHOT.jar with repackaged archive, adding nested dependencies in BOOT-INF/.
+[INFO] The original artifact has been renamed to C:\Users\dvill\Documents\arepa-express\pedidos-service\target\pedidos-service-0.0.1-SNAPSHOT.jar.original
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  12.595 s
+[INFO] Finished at: 2026-11-29T15:02:03-05:00
+[INFO] ------------------------------------------------------------------------
+================================================================================

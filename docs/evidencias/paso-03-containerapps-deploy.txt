@@ -1,0 +1,26 @@
+MENU_URL=https://menu-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io
+PEDIDOS_URL=https://pedidos-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io
+
+FQDNs obtenidos via az containerapp show:
+- menu-service: menu-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io
+- pedidos-service: pedidos-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io
+
+Prueba 1 - GET /menu:
+Comando: curl.exe -i -s https://menu-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io/menu
+Salida HTTP:
+HTTP/1.1 200 OK
+Content-Type: application/json
+Date: Sun, 29 Nov 2026 20:11:40 GMT
+Transfer-Encoding: chunked
+
+[{"id":1,"nombre":"Arepa de choclo con queso","precio":9000},{"id":2,"nombre":"Arepa rellena de pollo","precio":11000},{"id":3,"nombre":"Arepa de huevo","precio":7000}]
+
+Prueba 2 - POST /pedidos:
+Comando: curl.exe -i -s -X POST https://pedidos-service.blueforest-f2a9c971.mexicocentral.azurecontainerapps.io/pedidos -H "Content-Type: application/json" --data-binary @C:\Users\dvill\.gemini\antigravity\brain\ecd91c76-92d8-47e3-b44b-2228ffd2c6dc\scratch\pedido-test.json
+Salida HTTP:
+HTTP/1.1 201 Created
+Content-Type: application/json
+Date: Sun, 29 Nov 2026 20:16:46 GMT
+Transfer-Encoding: chunked
+
+{"estado":"RECIBIDO","pedidoId":"98af0ad0"}
