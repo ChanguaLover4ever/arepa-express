@@ -1,0 +1,131 @@
+================================================================================
+TALLER AREPA EXPRESS - PASO 14: PRUEBA DE PUNTA A PUNTA (E2E)
+================================================================================
+Fecha: 2026-11-29T21:09:00Z
+Alias: danieljose
+API Gateway (APIM): https://arepas-gw-danieljose.azure-api.net/pedidos-api/pedidos
+RabbitMQ Host: arepas-rabbit-danieljose.mexicocentral.azurecontainer.io
+Payload enviado (pedido-e2e.json): {"cliente":"Andrés","arepas":["pollo","choclo"]}
+
+--------------------------------------------------------------------------------
+1. ENVIO DEL PEDIDO A TRAVES DEL API GATEWAY
+--------------------------------------------------------------------------------
+Nota: En el primer intento (21:07:30 GMT) APIM devolvio HTTP/1.1 502 Bad Gateway
+debido al arranque en frio (cold start) de pedidos-service desde 0 replicas
+(el evento 65887fc6 igualmente alcanzo RabbitMQ a las 21:07:31Z). Con
+pedidos-service ya activo, el segundo envio devolvio HTTP/1.1 201 Created:
+
+Comando ejecutado:
+  curl.exe -i -s -X POST https://arepas-gw-danieljose.azure-api.net/pedidos-api/pedidos -H "Ocp-Apim-Subscription-Key: <SUBSCRIPTION_KEY_REDACTED>" -H "Content-Type: application/json; charset=utf-8" --data-binary @C:\Users\dvill\.gemini\antigravity\brain\0d8c4f91-3a58-4703-9918-ab322b7aeb5d\scratch\pedido-e2e.json
+
+Salida real:
+HTTP/1.1 201 Created
+Content-Type: application/json
+Date: Sun, 29 Nov 2026 21:09:00 GMT
+Cache-Control: private
+Transfer-Encoding: chunked
+
+{"pedidoId":"31742603","estado":"RECIBIDO"}
+
+Pedido ID verificado: 31742603
+
+--------------------------------------------------------------------------------
+2. LOGS DE COCINA-SERVICE
+--------------------------------------------------------------------------------
+Comando ejecutado:
+  az containerapp logs show --name cocina-service --resource-group rg-arepas-danieljose --tail 40
+
+Salida real:
+{"TimeStamp": "2026-11-29T21:09:22.47986", "Log": "Connecting to the container 'cocina-service'..."}
+{"TimeStamp": "2026-11-29T21:09:22.57435", "Log": "Successfully Connected to container: 'cocina-service' [Revision: 'cocina-service--latest', Replica: 'cocina-service--latest-bcddf2a9-a319-4b7f-8b56-62f0ecb39d03']"}
+{"TimeStamp": "2026-11-29T20:47:08.4472455+00:00", "Log": ""}
+{"TimeStamp": "2026-11-29T20:47:08.4513737+00:00", "Log": ".   ____          _            __ _ _"}
+{"TimeStamp": "2026-11-29T20:47:08.4513737+00:00", "Log": "/\\\\ / ___'_ __ _ _(_)_ __  __ _ \\ \\ \\ \\"}
+{"TimeStamp": "2026-11-29T20:47:08.4513737+00:00", "Log": "( ( )\\___ | '_ | '_| | '_ \\/ _` | \\ \\ \\ \\"}
+{"TimeStamp": "2026-11-29T20:47:08.4513737+00:00", "Log": "\\\\/  ___)| |_)| | | | | || (_| |  ) ) ) )"}
+{"TimeStamp": "2026-11-29T20:47:08.4513737+00:00", "Log": "'  |____| .__|_| |_|_| |_\\__, | / / / /"}
+{"TimeStamp": "2026-11-29T20:47:08.4513737+00:00", "Log": "=========|_|==============|___/=/_/_/_/"}
+{"TimeStamp": "2026-11-29T20:47:08.4513737+00:00", "Log": ""}
+{"TimeStamp": "2026-11-29T20:47:08.4520088+00:00", "Log": ":: Spring Boot ::               (v3.5.16)"}
+{"TimeStamp": "2026-11-29T20:47:08.4522177+00:00", "Log": ""}
+{"TimeStamp": "2026-11-29T20:47:09.3398967+00:00", "Log": "2026-11-29T20:47:09.334Z  INFO 5 --- [cocina-service] [           main] e.e.d.a.cocina.CocinaServiceApplication  : Starting CocinaServiceApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 5 (/app.jar started by root in /)"}
+{"TimeStamp": "2026-11-29T20:47:09.3423322+00:00", "Log": "2026-11-29T20:47:09.342Z  INFO 5 --- [cocina-service] [           main] e.e.d.a.cocina.CocinaServiceApplication  : No active profile set, falling back to 1 default profile: \"default\""}
+{"TimeStamp": "2026-11-29T20:47:17.528191+00:00", "Log": "2026-11-29T20:47:17.523Z  INFO 5 --- [cocina-service] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)"}
+{"TimeStamp": "2026-11-29T20:47:17.5615059+00:00", "Log": "2026-11-29T20:47:17.561Z  INFO 5 --- [cocina-service] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]"}
+{"TimeStamp": "2026-11-29T20:47:17.5620897+00:00", "Log": "2026-11-29T20:47:17.561Z  INFO 5 --- [cocina-service] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]"}
+{"TimeStamp": "2026-11-29T20:47:18.487533+00:00", "Log": "2026-11-29T20:47:18.487Z  INFO 5 --- [cocina-service] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext"}
+{"TimeStamp": "2026-11-29T20:47:18.4934439+00:00", "Log": "2026-11-29T20:47:18.493Z  INFO 5 --- [cocina-service] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 9068 ms"}
+{"TimeStamp": "2026-11-29T20:47:24.515911+00:00", "Log": "2026-11-29T20:47:24.514Z  INFO 5 --- [cocina-service] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8080 (http) with context path '/'"}
+{"TimeStamp": "2026-11-29T20:47:24.52269+00:00", "Log": "2026-11-29T20:47:24.522Z  INFO 5 --- [cocina-service] [           main] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [arepas-rabbit-danieljose.mexicocentral.azurecontainer.io:5672]"}
+{"TimeStamp": "2026-11-29T20:47:25.401388+00:00", "Log": "2026-11-29T20:47:25.401Z  INFO 5 --- [cocina-service] [           main] o.s.a.r.c.CachingConnectionFactory       : Created new connection: rabbitConnectionFactory#59096b66:0/SimpleConnection@63d677f5 [delegate=amqp://arepas@172.195.75.63:5672/, localPort=50782]"}
+{"TimeStamp": "2026-11-29T20:47:25.5520944+00:00", "Log": "2026-11-29T20:47:25.548Z  INFO 5 --- [cocina-service] [           main] e.e.d.a.cocina.CocinaServiceApplication  : Started CocinaServiceApplication in 20.048 seconds (process running for 22.875)"}
+{"TimeStamp": "2026-11-29T21:07:31.7290336+00:00", "Log": "2026-11-29T21:07:31.722Z  INFO 5 --- [cocina-service] [ntContainer#0-1] e.e.d.a.cocina.listener.CocinaListener   : \ud83d\udd25 Preparando [pollo, choclo] para Andr\u00e9s (pedido 65887fc6)"}
+{"TimeStamp": "2026-11-29T21:07:34.7328451+00:00", "Log": "2026-11-29T21:07:34.730Z  INFO 5 --- [cocina-service] [ntContainer#0-1] e.e.d.a.cocina.listener.CocinaListener   : \u2705 Pedido 65887fc6 listo"}
+{"TimeStamp": "2026-11-29T21:09:00.8399993+00:00", "Log": "2026-11-29T21:09:00.839Z  INFO 5 --- [cocina-service] [ntContainer#0-1] e.e.d.a.cocina.listener.CocinaListener   : \ud83d\udd25 Preparando [pollo, choclo] para Andr\u00e9s (pedido 31742603)"}
+{"TimeStamp": "2026-11-29T21:09:03.8430005+00:00", "Log": "2026-11-29T21:09:03.841Z  INFO 5 --- [cocina-service] [ntContainer#0-1] e.e.d.a.cocina.listener.CocinaListener   : \u2705 Pedido 31742603 listo"}
+
+--------------------------------------------------------------------------------
+3. LOGS DE NOTIFICACIONES-SERVICE
+--------------------------------------------------------------------------------
+Comando ejecutado:
+  az containerapp logs show --name notificaciones-service --resource-group rg-arepas-danieljose --tail 40
+
+Salida real:
+{"TimeStamp": "2026-11-29T21:09:43.58867", "Log": "Connecting to the container 'notificaciones-service'..."}
+{"TimeStamp": "2026-11-29T21:09:43.6219", "Log": "Successfully Connected to container: 'notificaciones-service' [Revision: 'notificaciones-service--latest', Replica: 'notificaciones-service--latest-6edaa72c-57aa-4ce5-ab89-9a35a6255fb2']"}
+{"TimeStamp": "2026-11-29T20:51:38.9097934+00:00", "Log": ""}
+{"TimeStamp": "2026-11-29T20:51:38.9112972+00:00", "Log": ".   ____          _            __ _ _"}
+{"TimeStamp": "2026-11-29T20:51:38.9112972+00:00", "Log": "/\\\\ / ___'_ __ _ _(_)_ __  __ _ \\ \\ \\ \\"}
+{"TimeStamp": "2026-11-29T20:51:38.9112972+00:00", "Log": "( ( )\\___ | '_ | '_| | '_ \\/ _` | \\ \\ \\ \\"}
+{"TimeStamp": "2026-11-29T20:51:38.9112972+00:00", "Log": "\\\\/  ___)| |_)| | | | | || (_| |  ) ) ) )"}
+{"TimeStamp": "2026-11-29T20:51:38.9112972+00:00", "Log": "'  |____| .__|_| |_|_| |_\\__, | / / / /"}
+{"TimeStamp": "2026-11-29T20:51:38.9112972+00:00", "Log": "=========|_|==============|___/=/_/_/_/"}
+{"TimeStamp": "2026-11-29T20:51:38.9112972+00:00", "Log": ""}
+{"TimeStamp": "2026-11-29T20:51:38.9117655+00:00", "Log": ":: Spring Boot ::               (v3.5.16)"}
+{"TimeStamp": "2026-11-29T20:51:38.9131064+00:00", "Log": ""}
+{"TimeStamp": "2026-11-29T20:51:39.0479875+00:00", "Log": "2026-11-29T20:51:39.040Z  INFO 5 --- [notificaciones-service] [           main] e.d.a.n.NotificacionesServiceApplication : Starting NotificacionesServiceApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 5 (/app.jar started by root in /)"}
+{"TimeStamp": "2026-11-29T20:51:39.0491911+00:00", "Log": "2026-11-29T20:51:39.049Z  INFO 5 --- [notificaciones-service] [           main] e.d.a.n.NotificacionesServiceApplication : No active profile set, falling back to 1 default profile: \"default\""}
+{"TimeStamp": "2026-11-29T20:51:47.0837243+00:00", "Log": "2026-11-29T20:51:47.083Z  INFO 5 --- [notificaciones-service] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)"}
+{"TimeStamp": "2026-11-29T20:51:47.1167969+00:00", "Log": "2026-11-29T20:51:47.114Z  INFO 5 --- [notificaciones-service] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]"}
+{"TimeStamp": "2026-11-29T20:51:47.1174719+00:00", "Log": "2026-11-29T20:51:47.117Z  INFO 5 --- [notificaciones-service] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]"}
+{"TimeStamp": "2026-11-29T20:51:48.048396+00:00", "Log": "2026-11-29T20:51:48.048Z  INFO 5 --- [notificaciones-service] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext"}
+{"TimeStamp": "2026-11-29T20:51:48.054417+00:00", "Log": "2026-11-29T20:51:48.054Z  INFO 5 --- [notificaciones-service] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 8921 ms"}
+{"TimeStamp": "2026-11-29T20:51:54.0007461+00:00", "Log": "2026-11-29T20:51:54.000Z  INFO 5 --- [notificaciones-service] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8080 (http) with context path '/'"}
+{"TimeStamp": "2026-11-29T20:51:54.0083981+00:00", "Log": "2026-11-29T20:51:54.008Z  INFO 5 --- [notificaciones-service] [           main] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [arepas-rabbit-danieljose.mexicocentral.azurecontainer.io:5672]"}
+{"TimeStamp": "2026-11-29T20:51:54.1142022+00:00", "Log": "2026-11-29T20:51:54.114Z  INFO 5 --- [notificaciones-service] [           main] o.s.a.r.c.CachingConnectionFactory       : Created new connection: rabbitConnectionFactory#3b97907c:0/SimpleConnection@52ba685a [delegate=amqp://arepas@172.195.75.63:5672/, localPort=39358]"}
+{"TimeStamp": "2026-11-29T20:51:55.0101109+00:00", "Log": "2026-11-29T20:51:55.009Z  INFO 5 --- [notificaciones-service] [           main] e.d.a.n.NotificacionesServiceApplication : Started NotificacionesServiceApplication in 19.008 seconds (process running for 21.799)"}
+{"TimeStamp": "2026-11-29T21:07:31.6964184+00:00", "Log": "2026-11-29T21:07:31.694Z  INFO 5 --- [notificaciones-service] [ntContainer#0-1] e.e.d.a.n.l.NotificacionesListener       : \ud83d\udcf2 Hola Andr\u00e9s, recibimos tu pedido 65887fc6. \u00a1Ya lo estamos preparando!"}
+{"TimeStamp": "2026-11-29T21:09:00.8378004+00:00", "Log": "2026-11-29T21:09:00.837Z  INFO 5 --- [notificaciones-service] [ntContainer#0-1] e.e.d.a.n.l.NotificacionesListener       : \ud83d\udcf2 Hola Andr\u00e9s, recibimos tu pedido 31742603. \u00a1Ya lo estamos preparando!"}
+
+--------------------------------------------------------------------------------
+4. ESTADO DEL EXCHANGE `arepas.eventos` EN RABBITMQ
+--------------------------------------------------------------------------------
+Comando ejecutado:
+  curl.exe -s -u arepas:*** http://arepas-rabbit-danieljose.mexicocentral.azurecontainer.io:15672/api/exchanges/%2F/arepas.eventos
+
+Salida real:
+{"arguments":{},"auto_delete":false,"durable":true,"incoming":[],"internal":false,"message_stats":{"publish_in":2,"publish_in_details":{"rate":0.0},"publish_out":4,"publish_out_details":{"rate":0.0}},"name":"arepas.eventos","outgoing":[],"type":"topic","user_who_performed_action":"arepas","vhost":"/"}
+
+--------------------------------------------------------------------------------
+5. ESTADO DE LAS COLAS EN RABBITMQ
+--------------------------------------------------------------------------------
+Comando ejecutado:
+  curl.exe -s -u arepas:*** http://arepas-rabbit-danieljose.mexicocentral.azurecontainer.io:15672/api/queues
+
+Salida real:
+[{"arguments":{},"auto_delete":false,"consumer_capacity":1.0,"consumer_utilisation":1.0,"consumers":1,"durable":true,"effective_policy_definition":{},"exclusive":false,"memory":43120,"message_bytes":0,"message_bytes_paged_out":0,"message_bytes_persistent":0,"message_bytes_ram":0,"message_bytes_ready":0,"message_bytes_unacknowledged":0,"message_stats":{"ack":2,"ack_details":{"rate":0.0},"deliver":2,"deliver_details":{"rate":0.0},"deliver_get":2,"deliver_get_details":{"rate":0.0},"deliver_no_ack":0,"deliver_no_ack_details":{"rate":0.0},"get":0,"get_details":{"rate":0.0},"get_empty":0,"get_empty_details":{"rate":0.0},"get_no_ack":0,"get_no_ack_details":{"rate":0.0},"publish":2,"publish_details":{"rate":0.0},"redeliver":0,"redeliver_details":{"rate":0.0}},"name":"cocina.pedidos","node":"rabbit@SandboxHost-639315770705118579","reductions":33172,"reductions_details":{"rate":0.0},"state":"running","storage_version":1,"type":"classic","vhost":"/"},{"arguments":{},"auto_delete":false,"consumer_capacity":1.0,"consumer_utilisation":1.0,"consumers":1,"durable":true,"effective_policy_definition":{},"exclusive":false,"memory":35216,"message_bytes":0,"message_bytes_paged_out":0,"message_bytes_persistent":0,"message_bytes_ram":0,"message_bytes_ready":0,"message_bytes_unacknowledged":0,"message_stats":{"ack":2,"ack_details":{"rate":0.0},"deliver":2,"deliver_details":{"rate":0.0},"deliver_get":2,"deliver_get_details":{"rate":0.0},"deliver_no_ack":0,"deliver_no_ack_details":{"rate":0.0},"get":0,"get_details":{"rate":0.0},"get_empty":0,"get_empty_details":{"rate":0.0},"get_no_ack":0,"get_no_ack_details":{"rate":0.0},"publish":2,"publish_details":{"rate":0.0},"redeliver":0,"redeliver_details":{"rate":0.0}},"name":"notificaciones.pedidos","node":"rabbit@SandboxHost-639315770705118579","reductions":22366,"reductions_details":{"rate":0.0},"state":"running","storage_version":1,"type":"classic","vhost":"/"}]
+
+--------------------------------------------------------------------------------
+6. CONCLUSION DE LA PRUEBA E2E
+--------------------------------------------------------------------------------
+- El pedido `31742603` enviado via APIM (`HTTP/1.1 201 Created`) fue publicado por
+  `pedidos-service` (v2) en el exchange `arepas.eventos` con routing key
+  `pedido.creado`.
+- RabbitMQ enruto el evento simultaneamente a las 2 colas durables:
+  1) `cocina.pedidos` (`pedido.*`) -> `cocina-service` proceso `[pollo, choclo]`
+     para `Andrés` (`pedido 31742603`) y tras 3s registro `✅ Pedido 31742603 listo`.
+  2) `notificaciones.pedidos` (`pedido.creado`) -> `notificaciones-service`
+     registro `📲 Hola Andrés, recibimos tu pedido 31742603. ¡Ya lo estamos preparando!`.
+- Ambos consumidores procesaron y confirmaron (`ack: 2`, `messages: 0`) sus
+  mensajes sin errores.
+================================================================================

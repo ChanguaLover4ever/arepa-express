@@ -1,0 +1,31 @@
+Política XML aplicada en menu-api (verificada via az rest GET --output-file):
+<policies>
+	<inbound>
+		<base />
+	</inbound>
+	<backend>
+		<base />
+	</backend>
+	<outbound>
+		<base />
+		<set-header name="X-Arepa-Gateway" exists-action="override">
+			<value>DOSW Company</value>
+		</set-header>
+	</outbound>
+	<on-error>
+		<base />
+	</on-error>
+</policies>
+
+Prueba curl.exe -i contra GET /menu-api/menu:
+Comando: curl.exe -i -s https://arepas-gw-danieljose.azure-api.net/menu-api/menu -H "Ocp-Apim-Subscription-Key: <SUBSCRIPTION_KEY_REDACTED>"
+
+Salida HTTP real:
+HTTP/1.1 200 OK
+Content-Type: application/json
+Date: Sun, 29 Nov 2026 21:07:59 GMT
+Cache-Control: private
+Transfer-Encoding: chunked
+X-Arepa-Gateway: DOSW Company
+
+[{"id":1,"nombre":"Arepa de choclo con queso","precio":9000},{"id":2,"nombre":"Arepa rellena de pollo","precio":11000},{"id":3,"nombre":"Arepa de huevo","precio":7000}]

@@ -131,7 +131,20 @@ Date: Sun, 29 Nov 2026 19:44:35 GMT
 - Evidencia completa: [paso-06-apim-pruebas.txt](./docs/evidencias/paso-06-apim-pruebas.txt)
 
 ### Paso 7 · Política Outbound (`X-Arepa-Gateway`)
-- Estado: *Pendiente*
+- **Estado:** Completado
+- Aplicada política XML `<outbound>` en `menu-api` dentro de `arepas-gw-danieljose` para firmar cada respuesta con el header `X-Arepa-Gateway: DOSW Company` sin modificar `menu-service`.
+- Prueba `GET https://arepas-gw-danieljose.azure-api.net/menu-api/menu` con llave ([paso-07-apim-politica.txt](./docs/evidencias/paso-07-apim-politica.txt)):
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+Date: Sun, 29 Nov 2026 21:07:59 GMT
+Cache-Control: private
+Transfer-Encoding: chunked
+X-Arepa-Gateway: DOSW Company
+
+[{"id":1,"nombre":"Arepa de choclo con queso","precio":9000},{"id":2,"nombre":"Arepa rellena de pollo","precio":11000},{"id":3,"nombre":"Arepa de huevo","precio":7000}]
+```
 
 ---
 
@@ -210,7 +223,29 @@ Date: Sun, 29 Nov 2026 19:44:35 GMT
 - Evidencia completa: [paso-13-despliegue-broker.txt](./docs/evidencias/paso-13-despliegue-broker.txt)
 
 ### Paso 14 · Prueba de punta a punta
-- Estado: *Pendiente*
+- **Estado:** Completado
+- Pedido enviado a través del API Gateway (`POST https://arepas-gw-danieljose.azure-api.net/pedidos-api/pedidos`) con body `{"cliente":"Andrés","arepas":["pollo","choclo"]}`:
+  ```http
+  HTTP/1.1 201 Created
+  Content-Type: application/json
+  Date: Sun, 29 Nov 2026 21:09:00 GMT
+  Cache-Control: private
+  Transfer-Encoding: chunked
+
+  {"pedidoId":"31742603","estado":"RECIBIDO"}
+  ```
+- Logs en vivo verificando el procesamiento asíncrono del mismo `pedidoId` (`31742603`) en ambos consumidores:
+  - **`cocina-service`:**
+    ```text
+    2026-11-29T21:09:00.839Z  INFO ... CocinaListener : 🔥 Preparando [pollo, choclo] para Andrés (pedido 31742603)
+    2026-11-29T21:09:03.841Z  INFO ... CocinaListener : ✅ Pedido 31742603 listo
+    ```
+  - **`notificaciones-service`:**
+    ```text
+    2026-11-29T21:09:00.837Z  INFO ... NotificacionesListener : 📲 Hola Andrés, recibimos tu pedido 31742603. ¡Ya lo estamos preparando!
+    ```
+- Estadísticas verificadas en RabbitMQ: `arepas.eventos` (`publish_in: 2`, `publish_out: 4`), `cocina.pedidos` (`publish: 2`, `deliver: 2`, `ack: 2`) y `notificaciones.pedidos` (`publish: 2`, `deliver: 2`, `ack: 2`).
+- Evidencia completa: [paso-14-prueba-punta-a-punta.txt](./docs/evidencias/paso-14-prueba-punta-a-punta.txt)
 
 ---
 
